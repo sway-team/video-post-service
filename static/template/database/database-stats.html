@@ -1,0 +1,81 @@
+<style>
+/* 统计卡片样式 */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+}
+.stat-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+.stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+.stat-icon.tables { background: rgba(43, 72, 212, 0.1); color: #2b48d4; }
+.stat-icon.records { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.stat-icon.size { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.stat-icon.backup { background: rgba(230, 130, 0, 0.1); color: #e68200; }
+.stat-info h3 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #211922;
+}
+.stat-info p {
+    font-size: 13px;
+    color: #62625b;
+}
+</style>
+<template id="database-stats-template">
+    <div class="stats-grid">
+      {{if stats}}
+        <div class="stat-card">
+            <div class="stat-icon tables">
+                <i class="ri-table-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.tables || '-'}}</h3>
+                <p>数据表数量</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon records">
+                <i class="ri-file-list-3-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.records || '-'}}</h3>
+                <p>总记录数</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon size">
+                <i class="ri-hard-drive-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.size || '-'}}</h3>
+                <p>数据库大小</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon backup">
+                <i class="ri-time-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.date || '-'}}</h3>
+                <p>最后更新</p>
+            </div>
+        </div>
+      {{/if}}
+    </div>
+</template>

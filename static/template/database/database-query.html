@@ -1,0 +1,184 @@
+<style>
+/* 查询区域样式 */
+.query-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+}
+.query-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+.query-actions {
+    display: flex;
+    gap: 8px;
+}
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e5e5e0;
+    color: #211922;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-secondary:hover {
+    background: #d8d8d3;
+}
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: #e60023;
+    color: #ffffff;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-primary:hover {
+    background: #c7001f;
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(230, 0, 35, 0.3);
+}
+.btn-primary i, .btn-secondary i { font-size: 18px; }
+.query-input-wrapper {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+}
+.query-textarea {
+    flex: 1;
+    padding: 14px 16px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 13px;
+    font-family: 'Monaco', 'Menlo', monospace;
+    color: #211922;
+    resize: vertical;
+    min-height: 80px;
+    transition: border-color 0.2s;
+}
+.query-textarea:focus {
+    outline: none;
+    border-color: #e60023;
+}
+.query-textarea::placeholder {
+    color: #91918c;
+}
+.query-result {
+    margin-top: 16px;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid #e5e5e0;
+    max-width: calc(100vw - 320px);
+    overflow-x: auto;
+}
+.result-table {
+    width: 100%;
+    display: table;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.result-table-head {
+    display: table-header-group;
+}
+.result-table-row {
+    display: table-row;
+}
+.result-table-head .result-table-row {
+    background: #f6f6f3;
+}
+.result-table-cell {
+    display: table-cell;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e5e5e0;
+    color: #62625b;
+    max-width: 300px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+.result-table-head .result-table-cell {
+    text-align: left;
+    font-weight: 600;
+    color: #211922;
+}
+.result-table-body {
+    display: table-row-group;
+}
+.result-table-body .result-table-row:last-child .result-table-cell { border-bottom: none; }
+.result-table-body .result-table-row:hover .result-table-cell { background: #fafaf8; }
+.result-stats {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 12px 16px;
+    background: #f6f6f3;
+    font-size: 13px;
+    color: #62625b;
+}
+.result-stats strong {
+    color: #211922;
+}
+</style>
+<template id="database-query-template">
+    <div class="query-card">
+        <div class="query-header">
+            <h3 class="panel-title">SQL 查询</h3>
+            <div class="query-actions">
+                <button class="btn-secondary" id="btn-clear-query">
+                    <i class="ri-eraser-line"></i>
+                    清空
+                </button>
+                <button class="btn-primary" id="btn-execute">
+                    <i class="ri-play-line"></i>
+                    执行
+                </button>
+            </div>
+        </div>
+        <div class="query-input-wrapper">
+            <textarea class="query-textarea" id="query-input" placeholder="输入 SQL 语句...
+例如: SELECT * FROM users LIMIT 10"></textarea>
+        </div>
+        {{if hasResult}}
+        <div class="query-result" id="query-result">
+            <div class="result-stats">
+                <span>返回 <strong>{{result.count}}</strong> 条记录</span>
+                <span>耗时 <strong>{{result.time}}</strong></span>
+            </div>
+            <div class="result-table-box" style="max-width: {{maxWidth}}px; max-height: 400px; overflow: auto;">
+                <div class="result-table">
+                    <div class="result-table-head">
+                        <div class="result-table-row">
+                            {{each result.columns}}
+                            <div class="result-table-cell">{{$value}}</div>
+                            {{/each}}
+                        </div>
+                    </div>
+                    <div class="result-table-body">
+                        {{each result.rows}}
+                        <div class="result-table-row">
+                            {{each $value as cell $cellIndex}}
+                            <div class="result-table-cell" title="{{cell}}">{{cell}}</div>
+                            {{/each}}
+                        </div>
+                        {{/each}}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {{/if}}
+    </div>
+</template>

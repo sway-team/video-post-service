@@ -1,0 +1,80 @@
+<!-- 分页组件 -->
+<style>
+.texts-pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 8px;
+    margin-top: 32px;
+}
+.pagination-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 2px solid #e5e5e0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.2s;
+}
+.pagination-btn:hover:not(:disabled) {
+    border-color: #e60023;
+    color: #e60023;
+}
+.pagination-btn.active {
+    background: #e60023;
+    border-color: #e60023;
+    color: #ffffff;
+}
+.pagination-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+.pagination-info {
+    font-size: 14px;
+    color: #62625b;
+    margin-left: 16px;
+}
+
+@media (max-width: 768px) {
+    .texts-pagination {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+    .pagination-btn {
+        width: 36px;
+        height: 36px;
+        font-size: 13px;
+    }
+    .pagination-info {
+        flex: 1 1 100%;
+        text-align: center;
+        margin: 8px 0 0;
+    }
+}
+</style>
+<template id="texts-pagination-template">
+    <div class="texts-pagination" id="texts-pagination">
+        {{if pagination?.totalPages}}
+            <button class="pagination-btn" id="btn-prev">
+                <i class="ri-arrow-left-s-line"></i>
+            </button>
+            {{each pagination.pages}}
+                <button class="pagination-btn {{if $value === pagination.currentPage}}active{{/if}}" data-page="{{$value}}">
+                    {{$value}}
+                </button>
+            {{/each}}
+            <button class="pagination-btn" id="btn-next">
+                <i class="ri-arrow-right-s-line"></i>
+            </button>
+            {{if pagination.total}}
+                <span class="pagination-info">共 {{pagination.total}} 条</span>
+            {{/if}}
+        {{/if}}
+    </div>
+</template>

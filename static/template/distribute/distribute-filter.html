@@ -1,0 +1,60 @@
+<!-- 分发任务筛选组件 -->
+<style>
+.distribute-filter {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+.distribute-filter-select {
+    padding: 12px 40px 12px 16px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 14px;
+    color: #211922;
+    background: #ffffff;
+    appearance: none;
+    cursor: pointer;
+    transition: all 0.2s;
+    min-width: 160px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%2362625b' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'%3E%3C/polyline%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 16px center;
+}
+.distribute-filter-select:focus {
+    outline: none;
+    border-color: #e60023;
+}
+.distribute-filter-select:hover {
+    border-color: #91918c;
+}
+
+@media (max-width: 768px) {
+    .distribute-filter {
+        gap: 12px;
+    }
+    .distribute-filter-select {
+        flex: 1;
+        min-width: 140px;
+    }
+}
+</style>
+<template id="distribute-filter-template">
+    <div class="distribute-filter">
+        <select class="distribute-filter-select" id="filter-platform">
+            <option value="">全部平台</option>
+            <option value="weixin">视频号</option>
+            <option value="douyin">抖音</option>
+            <option value="xiaohongshu">小红书</option>
+            <option value="bilibili">B站</option>
+            <option value="weibo">微博</option>
+        </select>
+        <select class="distribute-filter-select" id="filter-status">
+            <option value="">全部状态</option>
+            <option value="pending">待执行</option>
+            <option value="running">执行中</option>
+            <option value="success">成功</option>
+            <option value="failed">失败</option>
+        </select>
+    </div>
+</template>

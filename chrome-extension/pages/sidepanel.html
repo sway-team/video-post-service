@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>视频分发助手</title>
+  <style>
+    body {
+      width: 100%;
+      min-width: auto;
+      max-width: none;
+      min-height: 100vh;
+    }
+    
+    .sidebar-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: #f8fafc;
+    }
+    
+    .sidebar-header {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 16px;
+      flex-shrink: 0;
+    }
+    
+    .sidebar-header h1 {
+      font-size: 18px;
+      margin: 0 0 4px 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .sidebar-header .status {
+      font-size: 12px;
+      opacity: 0.9;
+    }
+    
+    .platform-selector {
+      background: white;
+      padding: 12px;
+      border-bottom: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    
+    .platform-selector h3 {
+      font-size: 13px;
+      color: #64748b;
+      margin: 0 0 8px 0;
+    }
+    
+    .platform-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    
+    .platform-btn {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      background: white;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 13px;
+    }
+    
+    .platform-btn:hover {
+      border-color: #667eea;
+      background: #f0f4ff;
+    }
+    
+    .platform-btn.active {
+      border-color: #667eea;
+      background: #667eea;
+      color: white;
+    }
+    
+    .platform-btn .icon {
+      font-size: 16px;
+    }
+    
+    .task-panel {
+      flex: 1;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+    
+
+    
+    .task-header h3 {
+      font-size: 14px;
+      margin: 0;
+      color: #334155;
+    }
+    
+    .task-actions {
+      display: flex;
+      gap: 8px;
+    }
+    
+    .task-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+    }
+    
+    .task-item {
+      background: white;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 8px;
+      transition: all 0.2s;
+    }
+    
+    .task-item:hover {
+      border-color: #667eea;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    }
+    
+    .task-item.selected {
+      border-color: #667eea;
+      background: #f0f4ff;
+    }
+    
+    .task-item .title {
+      font-weight: 500;
+      color: #1e293b;
+      font-size: 14px;
+    }
+    
+    .task-item .meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: #64748b;
+    }
+    
+    .task-item .platform-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    
+    .platform-badge.xiaohongshu { background: #ffe4e6; color: #e11d48; }
+    .platform-badge.douyin { background: #e0f2fe; color: #0369a1; }
+    .platform-badge.bilibili { background: #fce7f3; color: #be185d; }
+    .platform-badge.weibo { background: #fee2e2; color: #dc2626; }
+    .platform-badge.weixin { background: #dcfce7; color: #16a34a; }
+    .platform-badge.pending { background: #f1f5f9; color: #64748b; }
+    
+    .distribute-bar {
+      padding: 12px;
+      background: white;
+      border-top: 1px solid #e2e8f0;
+      flex-shrink: 0;
+    }
+    
+    .distribute-bar .info {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    
+    .distribute-btn {
+      width: 100%;
+      padding: 12px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    
+    .distribute-btn:hover:not(:disabled) {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+    }
+    
+    .distribute-btn:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: #94a3b8;
+    }
+    
+    .empty-state .icon {
+      font-size: 48px;
+      margin-bottom: 12px;
+    }
+    
+    .tab-group-info {
+      background: #f0f9ff;
+      border: 1px solid #bae6fd;
+      border-radius: 6px;
+      padding: 8px 12px;
+      margin-bottom: 8px;
+      font-size: 12px;
+      color: #0369a1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    
+    .login-prompt {
+      padding: 20px;
+      text-align: center;
+    }
+    
+    .login-prompt p {
+      color: #64748b;
+      margin-bottom: 12px;
+    }
+    
+    .login-input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+    
+    .login-btn {
+      width: 100%;
+      padding: 10px;
+      background: #667eea;
+      color: white;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    
+    .tabs-nav {
+      display: flex;
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    
+    .tab-nav-item {
+      flex: 1;
+      padding: 12px;
+      text-align: center;
+      font-size: 13px;
+      color: #64748b;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s;
+    }
+    
+    .tab-nav-item:hover {
+      color: #667eea;
+    }
+    
+    .tab-nav-item.active {
+      color: #667eea;
+      border-bottom-color: #667eea;
+      font-weight: 500;
+    }
+    
+    .tab-content {
+      display: none;
+    }
+    
+    .tab-content.active {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+    
+    /* 分发进度 */
+    .distribute-progress {
+      position: fixed;
+      inset: 0;
+      background: rgba(255,255,255,0.95);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+    }
+    
+    .distribute-progress .spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid #e2e8f0;
+      border-top-color: #667eea;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+    
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    
+    .distribute-progress .text {
+      margin-top: 16px;
+      color: #334155;
+      font-size: 14px;
+    }
+    
+    .hidden {
+      display: none !important;
+    }
+    
+    /* 精简样式 - 任务详情 */
+    .task-content {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    
+    .cover-image {
+      flex-shrink: 0;
+      width: 60px;
+      height: 60px;
+      border-radius: 8px;
+      overflow: hidden;
+      background: #f3f4f6;
+    }
+    
+    .cover-image img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+    
+    .task-info {
+      flex: 1;
+      min-width: 0;
+    }
+    
+    .task-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    
+    .status-badge {
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    
+    .status-badge.pending {
+      background: #fef3c7;
+      color: #92400e;
+    }
+    
+    .status-badge.success {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    
+    .status-badge.failed {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    
+    .description {
+      color: #6b7280;
+      font-size: 13px;
+      margin-bottom: 8px;
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      /* 兼容性支持 */
+      line-clamp: 2;
+      -webkit-line-clamp: 2;
+      -moz-line-clamp: 2;
+      -ms-line-clamp: 2;
+      -o-line-clamp: 2;
+      display: -webkit-box;
+      display: -moz-box;
+      display: -ms-box;
+      display: -o-box;
+      display: box;
+      -webkit-box-orient: vertical;
+      -moz-box-orient: vertical;
+      -ms-box-orient: vertical;
+      -o-box-orient: vertical;
+      box-orient: vertical;
+    }
+    
+    .tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+    }
+    
+    .tag {
+      background: #e0e7ff;
+      color: #3730a3;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 11px;
+      font-weight: 500;
+    }
+    
+    .task-meta {
+      display: flex;
+      gap: 8px;
+      font-size: 12px;
+      color: #64748b;
+    }
+    
+    .file-size, .duration, .scheduled {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    hr{
+      background-color: #eee;
+      height: 1px;
+      border: 0;
+      margin: 0.5rem auto;      
+    }
+  </style>
+</head>
+<body>
+  <div class="sidebar-container">
+    <!-- 登录区域 -->
+    <div id="loginSection" class="login-prompt hidden">
+      <h3 style="margin: 0 0 12px 0;">登录到管理后台</h3>
+      <p>请输入管理后台地址和登录凭证</p>
+      <input type="text" id="apiBase" class="login-input" placeholder="后台地址 (如 http://localhost:5000)">
+      <input type="text" id="phone" class="login-input" placeholder="手机号">
+      <input type="password" id="password" class="login-input" placeholder="密码">
+      <button id="loginBtn" class="login-btn">登录</button>
+      <p style="margin-top: 8px; font-size: 12px; color: #94a3b8;">测试账号: 13800138000 / 123456</p>
+    </div>
+    
+    <!-- 主界面 -->
+    <div id="mainSection">
+      <!-- 头部 -->
+      <div class="sidebar-header">
+        <h1>🎬 视频分发助手</h1>
+        <div class="status">
+          <span id="userDisplay">未登录</span>
+        </div>
+      </div>
+      
+      <!-- 平台选择器 -->
+      <div class="platform-selector">
+        <h3>选择发布平台</h3>
+        <div class="platform-list" id="platformList">
+          <button class="platform-btn" data-platform="xiaohongshu">
+            <span class="icon">📕</span>
+            <span>小红书</span>
+          </button>
+          <button class="platform-btn" data-platform="douyin">
+            <span class="icon">🎵</span>
+            <span>抖音</span>
+          </button>
+          <button class="platform-btn" data-platform="bilibili">
+            <span class="icon">📺</span>
+            <span>B站</span>
+          </button>
+          <button class="platform-btn" data-platform="weibo">
+            <span class="icon">🐦</span>
+            <span>微博</span>
+          </button>
+          <button class="platform-btn" data-platform="weixin">
+            <span class="icon">💚</span>
+            <span>视频号</span>
+          </button>
+        </div>
+      </div>
+      
+      <!-- 标签页导航 -->
+      <div class="tabs-nav">
+        <div class="tab-nav-item active" data-tab="tasks">待分发</div>
+        <!-- <div class="tab-nav-item" data-tab="history">历史记录</div> -->
+        <div class="tab-nav-item" data-tab="settings">设置</div>
+      </div>
+      
+      <!-- 任务面板 -->
+      <div class="task-panel">
+        <!-- 待分发 -->
+        <div id="tasksTab" class="tab-content active">
+          <div class="task-header">
+            <h3>任务列表</h3>
+            <div class="task-actions">
+              <button id="refreshBtn" class="btn btn-sm" title="刷新">🔄</button>
+            </div>
+          </div>
+          <div class="task-list" id="taskList">
+            <div class="empty-state">
+              <div class="icon">📭</div>
+              <div>暂无待分发任务</div>
+            </div>
+          </div>
+        </div>
+        
+        <!-- 历史记录 -->
+        <!-- <div id="historyTab" class="tab-content">
+          <div class="task-header">
+            <h3>分发历史</h3>
+          </div>
+          <div class="task-list" id="historyList">
+            <div class="empty-state">
+              <div class="icon">📋</div>
+              <div>暂无历史记录</div>
+            </div>
+          </div>
+        </div> -->
+        
+        <!-- 设置 -->
+        <div id="settingsTab" class="tab-content">
+          <div class="task-header">
+            <h3>设置</h3>
+          </div>
+          <div class="task-list">
+            <div class="task-item">
+              <div class="title">后台地址</div>
+              <input type="text" id="settingsApiBase" class="login-input" style="margin-top: 8px;">
+              <button id="saveSettingsBtn" class="login-btn" style="margin-top: 8px;">保存设置</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 分发栏 -->
+      <div class="distribute-bar">
+        <div class="tab-group-info" id="tabGroupInfo">
+          <span>💡</span>
+          <span>选择平台和任务后点击分发，将自动打开标签页组</span>
+        </div>
+        <div class="info">
+          <span>已选: <strong id="selectedCount">0</strong> 个任务</span>
+          <span>平台: <strong id="selectedPlatform">未选择</strong></span>
+        </div>
+        <button id="distributeBtn" class="distribute-btn" disabled>
+          开始分发
+        </button>
+        <button id="logoutBtn" class="login-btn" style="margin-top: 10px;">
+          退出登录
+        </button>
+      </div>
+    </div>
+  </div>
+  
+  <!-- 分发进度 -->
+  <div id="distributeProgress" class="distribute-progress hidden">
+    <div class="spinner"></div>
+    <div class="text">正在打开平台页面...</div>
+  </div>
+  
+  <script src="../config.js"></script>
+  <script src="../utils/storage.js"></script>
+  <script src="../utils/api.js"></script>
+  <script src="../js/sidepanel.js"></script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+<!-- 素材库搜索栏组件 -->
+<style>
+.medias-search {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 32px;
+}
+.medias-search i {
+    font-size: 20px;
+    color: #91918c;
+}
+.medias-search input {
+    flex: 1;
+    border: none;
+    outline: none;
+    font-size: 14px;
+    background: transparent;
+    color: #211922;
+}
+.medias-search input::placeholder {
+    color: #91918c;
+}
+</style>
+<template id="medias-search-template">
+    <div class="medias-search">
+        <i class="ri-search-line"></i>
+        <input type="text" id="medias-search-input" placeholder="搜索素材..." value="{{keyword}}">
+    </div>
+</template>

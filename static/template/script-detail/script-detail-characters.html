@@ -1,0 +1,146 @@
+<style>
+/* 角色配置卡片样式 */
+.characters-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+}
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+.card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #211922;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.card-title i { font-size: 20px; }
+.card-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.card-btn:hover {
+    background: #e5e5e0;
+    color: #211922;
+}
+
+/* 角色列表 */
+.characters-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 12px;
+}
+.character-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f6f6f3;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.character-item:hover {
+    background: #e5e5e0;
+}
+.character-item.selected {
+    background: rgba(230, 0, 35, 0.1);
+    border: 2px solid #e60023;
+}
+.character-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+}
+.character-avatar.narrator {
+    background: rgba(67, 94, 229, 0.15);
+    color: #2b48d4;
+}
+.character-avatar.character {
+    background: rgba(230, 0, 35, 0.1);
+    color: #e60023;
+}
+.character-info {
+    flex: 1;
+}
+.character-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #211922;
+}
+.character-voice {
+    font-size: 12px;
+    color: #62625b;
+}
+.character-action {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #91918c;
+    transition: all 0.2s;
+}
+.character-action:hover {
+    background: #d8d8d3;
+    color: #211922;
+}
+</style>
+<template id="script-detail-characters-template">
+    <div class="characters-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="ri-user-voice-line"></i>
+                角色配置
+            </h3>
+            <button class="card-btn" id="btn-add-character" title="添加角色">
+                <i class="ri-add-line"></i>
+            </button>
+        </div>
+        <div class="characters-list" id="characters-list">
+            {{if characters.length}}
+                {{each characters}}
+                <div class="character-item" data-character="{{$value.name}}">
+                    <div class="character-avatar {{$value.type}}">
+                        <i class="ri-user-{{$value.type === 'narrator' ? 'heart' : 'voice'}}-line"></i>
+                    </div>
+                    <div class="character-info">
+                        <div class="character-name">{{$value.name}}</div>
+                        <div class="character-voice">{{$value.voiceName || '未配置音色'}}</div>
+                    </div>
+                    <button class="character-action" data-action="edit" title="配置音色">
+                        <i class="ri-settings-line"></i>
+                    </button>
+                </div>
+                {{/each}}
+            {{else}}
+                <div class="character-item" style="cursor: default; justify-content: center;">
+                    <span style="color: #91918c;">暂无角色</span>
+                </div>
+            {{/if}}
+        </div>
+    </div>
+</template>

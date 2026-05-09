@@ -1,0 +1,261 @@
+<style>
+/* Pinterest 风格侧边栏 */
+.sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 256px;
+    background: #ffffff;
+    border-right: 1px solid #e5e5e0;
+    display: flex;
+    flex-direction: column;
+    z-index: 1000;
+    transition: transform 0.3s ease;
+}
+
+/* Logo 区域 */
+.sidebar-logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 20px 20px 24px;
+}
+.sidebar-logo-icon {
+    width: 36px;
+    height: 36px;
+    background: #e60023;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 700;
+    font-size: 18px;
+}
+.sidebar-logo-text {
+    font-size: 18px;
+    font-weight: 600;
+    color: #211922;
+}
+
+/* 用户信息区域 */
+.sidebar-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 20px;
+    margin: 0 12px 16px;
+    background: #f6f6f3;
+    border-radius: 14px;
+}
+.sidebar-user-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e60023 0%, #ff6b6b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 14px;
+}
+.sidebar-user-info {
+    flex: 1;
+    min-width: 0;
+}
+.sidebar-user-name {
+    font-size: 14px;
+    font-weight: 600;
+    color: #211922;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.sidebar-user-role {
+    font-size: 12px;
+    color: #91918c;
+}
+
+/* 导航区域 */
+.sidebar-nav {
+    flex: 1;
+    padding: 0 12px;
+    overflow-y: auto;
+}
+.sidebar-nav::-webkit-scrollbar {
+    width: 4px;
+}
+.sidebar-nav::-webkit-scrollbar-thumb {
+    background: #e5e5e0;
+    border-radius: 2px;
+}
+.sidebar-nav::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.sidebar-section-title {
+    font-size: 11px;
+    font-weight: 700;
+    color: #91918c;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 8px 16px 6px;
+    margin-top: 8px;
+}
+
+.sidebar-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 11px 14px;
+    border-radius: 12px;
+    color: #62625b;
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s ease;
+    margin-bottom: 2px;
+}
+.sidebar-item:hover {
+    background: #f6f6f3;
+    color: #211922;
+}
+.sidebar-item.active {
+    background: #fdf0f1;
+    color: #e60023;
+}
+.sidebar-item.active i {
+    color: #e60023;
+}
+.sidebar-item i {
+    font-size: 20px;
+    flex-shrink: 0;
+}
+.sidebar-item span {
+    flex: 1;
+}
+
+.sidebar-divider {
+    height: 1px;
+    background: #e5e5e0;
+    margin: 12px 8px;
+}
+
+/* 底部退出区域 */
+.sidebar-footer {
+    padding: 12px;
+    border-top: 1px solid #e5e5e0;
+}
+
+/* 移动端遮罩 */
+.sidebar-overlay {
+    display: none;
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 999;
+}
+.sidebar-overlay.active {
+    display: block;
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+    .sidebar {
+        transform: translateX(-100%);
+    }
+    .sidebar.open {
+        transform: translateX(0);
+    }
+    .sidebar-logo {
+        padding: 16px 16px 20px;
+    }
+    .sidebar-user {
+        margin: 0 8px 12px;
+    }
+}
+
+/* PC端隐藏移动端按钮 */
+.sidebar-toggle {
+    display: none;
+}
+@media (max-width: 768px) {
+    .sidebar-toggle {
+        display: flex;
+    }
+}
+</style>
+<template id="sidebar-template">
+    <aside class="sidebar" id="main-sidebar">
+        <div class="sidebar-logo">
+            <div class="sidebar-logo-icon">V</div>
+            <span class="sidebar-logo-text">VideoPost</span>
+        </div>
+        
+        <!-- 用户信息 -->
+        <div class="sidebar-user" id="sidebar-user-info">
+            <div class="sidebar-user-avatar" id="sidebar-user-avatar">U</div>
+            <div class="sidebar-user-info">
+                <div class="sidebar-user-name" id="sidebar-user-name">加载中...</div>
+                <div class="sidebar-user-role">视频创作者</div>
+            </div>
+        </div>
+        
+        <nav class="sidebar-nav">
+            <div class="sidebar-section-title">主菜单</div>
+            <a href="/app/dashboard" class="sidebar-item" data-page="dashboard">
+                <i class="ri-home-4-line"></i>
+                <span>仪表盘</span>
+            </a>
+            <a href="/app/medias" class="sidebar-item" data-page="medias">
+                <i class="ri-folder-3-line"></i>
+                <span>素材库</span>
+            </a>
+            
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-section-title">内容管理</div>
+          
+            <a href="/app/texts" class="sidebar-item" data-page="texts">
+                <i class="ri-file-text-line"></i>
+                <span>文本库</span>
+            </a>
+            <a href="/app/scripts" class="sidebar-item" data-page="scripts">
+                <i class="ri-magic-line"></i>
+                <span>剧本库</span>
+            </a>
+            <a href="/app/distribute" class="sidebar-item" data-page="distribute">
+                <i class="ri-send-plane-line"></i>
+                <span>分发任务</span>
+            </a>
+          
+            
+            <div class="sidebar-divider"></div>
+            <div class="sidebar-section-title">系统</div>
+            <!-- <a href="/app/analytics" class="sidebar-item" data-page="analytics">
+                <i class="ri-bar-chart-line"></i>
+                <span>数据统计</span>
+            </a>
+            <a href="/app/settings" class="sidebar-item" data-page="settings">
+                <i class="ri-user-settings-line"></i>
+                <span>账户设置</span>
+            </a> -->
+            <a href="/app/database" class="sidebar-item" data-page="database">
+                <i class="ri-database-2-line"></i>
+                <span>数据库</span>
+            </a>
+        </nav>
+        
+        <div class="sidebar-footer">
+            <a href="#" class="sidebar-item" id="logout-btn">
+                <i class="ri-logout-box-r-line"></i>
+                <span>退出登录</span>
+            </a>
+        </div>
+    </aside>
+    <div class="sidebar-overlay" id="sidebar-overlay"></div>
+</template>

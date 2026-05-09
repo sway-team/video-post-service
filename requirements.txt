@@ -1,0 +1,7 @@
+flask
+flask-cors
+flask-sqlalchemy
+werkzeug
+python-dotenv
+PyJWT
+alibabacloud_oss_v2

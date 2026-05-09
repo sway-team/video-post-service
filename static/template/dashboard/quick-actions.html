@@ -1,0 +1,70 @@
+<!-- 仪表盘快捷操作组件 -->
+<style>
+.quick-actions {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+}
+.quick-action-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+    text-decoration: none;
+    color: inherit;
+    transition: all 0.2s;
+    display: block;
+}
+.quick-action-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+.quick-action-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    margin-bottom: 16px;
+}
+.quick-action-icon.red { background: #e60023; color: #ffffff; }
+.quick-action-icon.green { background: #103c25; color: #ffffff; }
+.quick-action-icon.sand { background: #e5e5e0; color: #211922; }
+.quick-action-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #211922;
+    margin-bottom: 4px;
+}
+.quick-action-desc {
+    font-size: 12px;
+    color: #62625b;
+}
+</style>
+<template id="quick-actions-template">
+    <div class="quick-actions">
+        <a href="/app/medias" class="quick-action-card">
+            <div class="quick-action-icon red">
+                <i class="ri-upload-cloud-2-line"></i>
+            </div>
+            <div class="quick-action-title">上传素材</div>
+            <div class="quick-action-desc">快速上传视频、图片、音频</div>
+        </a>
+        <a href="/app/distribute" class="quick-action-card">
+            <div class="quick-action-icon green">
+                <i class="ri-send-plane-line"></i>
+            </div>
+            <div class="quick-action-title">创建分发</div>
+            <div class="quick-action-desc">一键分发到多个平台</div>
+        </a>
+        <a href="/app/texts" class="quick-action-card">
+            <div class="quick-action-icon sand">
+                <i class="ri-file-text-line"></i>
+            </div>
+            <div class="quick-action-title">文本素材</div>
+            <div class="quick-action-desc">管理剧本、文案内容</div>
+        </a>
+    </div>
+</template>

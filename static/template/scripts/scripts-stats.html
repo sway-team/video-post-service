@@ -1,0 +1,81 @@
+<style>
+/* 统计卡片样式 */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+    margin-bottom: 32px;
+}
+.stat-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+.stat-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+.stat-icon.total { background: rgba(43, 72, 212, 0.1); color: #2b48d4; }
+.stat-icon.draft { background: rgba(230, 130, 0, 0.1); color: #e68200; }
+.stat-icon.completed { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.stat-icon.audio { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.stat-info h3 {
+    font-size: 24px;
+    font-weight: 700;
+    color: #211922;
+}
+.stat-info p {
+    font-size: 13px;
+    color: #62625b;
+}
+</style>
+<template id="scripts-stats-template">
+    <div class="stats-grid" id="stats-grid">
+        {{if stats}}
+        <div class="stat-card">
+            <div class="stat-icon total">
+                <i class="ri-file-text-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.total || 0}}</h3>
+                <p>剧本总数</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon draft">
+                <i class="ri-edit-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.draft || 0}}</h3>
+                <p>草稿</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon completed">
+                <i class="ri-check-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.completed || 0}}</h3>
+                <p>已完成</p>
+            </div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon audio">
+                <i class="ri-volume-up-line"></i>
+            </div>
+            <div class="stat-info">
+                <h3>{{stats.audio || 0}}</h3>
+                <p>已生成音频</p>
+            </div>
+        </div>
+        {{/if}}
+    </div>
+</template>

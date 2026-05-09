@@ -1,0 +1,165 @@
+<style>
+/* 音频生成卡片样式 */
+.audio-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+}
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+.card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #211922;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.card-title i { font-size: 20px; }
+
+/* 音频状态 */
+.audio-status {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: #f6f6f3;
+    border-radius: 14px;
+    margin-top: 12px;
+}
+.audio-status-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+.audio-status-icon.none { background: rgba(145, 145, 140, 0.2); color: #91918c; }
+.audio-status-icon.generating { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.audio-status-icon.ready { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.audio-status-info h4 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #211922;
+}
+.audio-status-info p {
+    font-size: 12px;
+    color: #62625b;
+}
+
+/* 音频控制按钮 */
+.audio-controls {
+    display: flex;
+    gap: 8px;
+    margin-top: 16px;
+}
+.btn-success {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: rgba(16, 60, 37, 0.1);
+    color: #103c25;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-success:hover {
+    background: rgba(16, 60, 37, 0.2);
+}
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e5e5e0;
+    color: #211922;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-secondary:hover {
+    background: #d8d8d3;
+}
+.btn-success i, .btn-secondary i { font-size: 18px; }
+
+/* 音频进度 */
+.audio-progress {
+    margin-top: 16px;
+    display: none;
+}
+.audio-progress.show {
+    display: block;
+}
+.progress-bar {
+    height: 6px;
+    background: #e5e5e0;
+    border-radius: 3px;
+    overflow: hidden;
+}
+.progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, #e60023, #ff6b6b);
+    border-radius: 3px;
+    transition: width 0.3s;
+}
+.progress-text {
+    font-size: 12px;
+    color: #62625b;
+    margin-top: 8px;
+    text-align: center;
+}
+</style>
+<template id="script-detail-audio-template">
+    <div class="audio-card">
+        <div class="card-header">
+            <h3 class="card-title">
+                <i class="ri-headphone-line"></i>
+                音频生成
+            </h3>
+        </div>
+        
+        <div class="audio-status">
+            <div class="audio-status-icon {{audioIconClass}}">
+                <i class="{{audioIcon}}"></i>
+            </div>
+            <div class="audio-status-info">
+                <h4>{{audioStatus}}</h4>
+                <p>{{audioDesc}}</p>
+            </div>
+        </div>
+        
+        {{if hasAudio}}
+        <div class="audio-controls">
+            <button class="btn-success" id="btn-play" style="flex: 1;">
+                <i class="ri-play-line"></i>
+                播放
+            </button>
+            <button class="btn-secondary" id="btn-download">
+                <i class="ri-download-line"></i>
+            </button>
+        </div>
+        {{/if}}
+        
+        {{if isGenerating}}
+        <div class="audio-progress show">
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-fill" style="width: {{progress}}%;"></div>
+            </div>
+            <p class="progress-text" id="progress-text">{{progressText}}</p>
+        </div>
+        {{/if}}
+    </div>
+</template>

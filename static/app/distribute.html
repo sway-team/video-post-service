@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分发任务 - 视频分发工具</title>
+    <!-- 引入 RemixIcon 图标库 -->
+    <link href="/static/css/modal.css" rel="stylesheet">
+    <link href="/static/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background-color: #f6f6f3;
+            color: #211922;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            margin-left: 256px;
+            min-height: 100vh;
+        }
+        
+        /* 页面内容 */
+        .page-content {
+            padding: 32px;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .main-content { margin-left: 0; }
+            .page-content { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <sidebar class="app_element"></sidebar>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 统一头部组件 -->
+        <header class="app_element" data-init-data="header"></header>
+
+        <!-- 工具栏组件 -->
+        <distribute-toolbar data-id="distribute-toolbar" class="app_element" data-path="distribute"></distribute-toolbar>
+
+        <!-- 页面内容 -->
+        <div class="page-content">
+            <!-- 筛选组件 -->
+            <distribute-filter data-id="distribute-filter" class="app_element" data-path="distribute"></distribute-filter>
+
+            <!-- 任务列表组件 -->
+            <distribute-list data-id="distribute-list" class="app_element" data-path="distribute"></distribute-list>
+
+            <!-- 分页组件 -->
+            <div id="distribute-pagination"></div>
+        </div>
+    </main>
+
+    <!-- 创建任务模态框 -->
+    <div class="modal-overlay" id="task-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">创建分发任务</h2>
+                <button class="modal-close" id="btn-close-modal">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <form id="task-form">
+                    <!-- 视频选择 -->
+                    <div class="modal-form-group">
+                        <label class="modal-form-label">选择素材</label>
+                        <select id="task-media" class="modal-form-select" required>
+                            <option value="">请选择素材</option>
+                        </select>
+                    </div>
+
+                    <!-- 标题 -->
+                    <div class="modal-form-group">
+                        <label class="modal-form-label">标题</label>
+                        <input type="text" id="task-title" class="modal-form-input" placeholder="输入分发标题" required>
+                    </div>
+
+                    <!-- 描述 -->
+                    <div class="modal-form-group">
+                        <label class="modal-form-label">描述</label>
+                        <textarea id="task-description" class="modal-form-textarea" placeholder="输入分发描述"></textarea>
+                    </div>
+
+                    <!-- 标签 -->
+                    <div class="modal-form-group">
+                        <label class="modal-form-label">标签（用逗号分隔）</label>
+                        <input type="text" id="task-tags" class="modal-form-input" placeholder="例如：搞笑,生活,日常">
+                    </div>
+
+                    <button type="submit" class="modal-btn modal-btn-primary" style="width: 100%;">
+                        <i class="ri-send-plane-line"></i>
+                        <span>创建任务</span>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- 加载组件库 -->
+    <script src="/static/js/comp/jquery-3.7.1.min.js"></script>
+    <script src="/static/js/comp/art-template-web-4.13.2.js"></script>
+    <script src="/static/js/comp/jquery.appmanager.js"></script>
+    <script src="/static/js/comp/common.js"></script>
+    <script src="/static/js/pages/distribute.js"></script>
+</body>
+</html>

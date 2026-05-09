@@ -1,0 +1,108 @@
+{
+  "manifest_version": 3,
+  "name": "视频分发助手",
+  "version": "2.0.0",
+  "description": "一键将视频分发到多个平台，自动填写标题、描述、标签等信息",
+  "permissions": [
+    "storage",
+    "tabs",
+    "activeTab",
+    "scripting",
+    "alarms",
+    "sidePanel",
+    "tabGroups"
+  ],
+  "host_permissions": [
+    "https://creator.xiaohongshu.com/*",
+    "https://creator.douyin.com/*",
+    "https://member.bilibili.com/*",
+    "https://media.weibo.com/*",
+    "https://channels.weixin.qq.com/*",
+    "http://localhost:5000/*",
+    "https://*.dev.coze.site/*",
+    "https://www.nowkey.net/*"
+  ],
+  "action": {
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    },
+    "default_title": "视频分发助手"
+  },
+  "side_panel": {
+    "default_path": "pages/sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "options_page": "pages/options.html",
+  "content_scripts": [
+    {
+      "matches": ["https://creator.douyin.com/*"],
+      "js": [
+        "config.js",
+        "utils/api.js",
+        "utils/storage.js",
+        "utils/ui.js",
+        "platforms/base.js",
+        "platforms/douyin.js",
+        "content-scripts/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://creator.xiaohongshu.com/*"],
+      "js": [
+        "config.js",
+        "utils/api.js",
+        "utils/storage.js",
+        "utils/ui.js",
+        "platforms/base.js",
+        "content-scripts/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://member.bilibili.com/*"],
+      "js": [
+        "config.js",
+        "utils/api.js",
+        "utils/storage.js",
+        "utils/ui.js",
+        "platforms/base.js",
+        "content-scripts/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://media.weibo.com/*"],
+      "js": [
+        "config.js",
+        "utils/api.js",
+        "utils/storage.js",
+        "utils/ui.js",
+        "platforms/base.js",
+        "content-scripts/main.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://channels.weixin.qq.com/*"],
+      "js": [
+        "config.js",
+        "utils/api.js",
+        "utils/storage.js",
+        "utils/ui.js",
+        "platforms/base.js",
+        "content-scripts/main.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

@@ -1,0 +1,143 @@
+<style>
+/* 剧本内容卡片样式 */
+.script-content-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+}
+.card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+.card-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #211922;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.card-title i { font-size: 20px; }
+
+/* 剧本信息 */
+.script-info {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-bottom: 20px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid #e5e5e0;
+}
+.script-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+    background: rgba(67, 94, 229, 0.1);
+    color: #435ee5;
+}
+.script-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 14px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.script-status.draft { background: rgba(230, 130, 0, 0.1); color: #e68200; }
+.script-status.ready { background: rgba(67, 94, 229, 0.1); color: #435ee5; }
+.script-status.completed { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.script-status.producing { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+
+/* 剧本段落 */
+.script-segments {
+    max-height: calc(100vh - 400px);
+    overflow-y: auto;
+}
+.segment {
+    padding: 16px;
+    border-radius: 16px;
+    margin-bottom: 12px;
+    background: #f6f6f3;
+    transition: all 0.2s;
+}
+.segment:hover {
+    background: #f0f0ed;
+}
+.segment-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 10px;
+}
+.segment-speaker {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.segment-speaker.narrator {
+    background: rgba(67, 94, 229, 0.15);
+    color: #2b48d4;
+}
+.segment-speaker.character {
+    background: rgba(230, 0, 35, 0.1);
+    color: #e60023;
+}
+.segment-time {
+    font-size: 11px;
+    color: #91918c;
+}
+.segment-content {
+    font-size: 14px;
+    line-height: 1.8;
+    color: #211922;
+}
+</style>
+<template id="script-detail-content-template">
+    <div class="script-content-card">
+        <div class="card-header">
+            <h2 class="card-title">
+                <i class="ri-file-text-line"></i>
+                剧本内容
+            </h2>
+        </div>
+        
+        <div class="script-info">
+            <span class="script-type-badge">{{typeName}}</span>
+            <span class="script-status {{status}}">{{statusName}}</span>
+        </div>
+        
+        <div class="script-segments" id="script-segments">
+            {{if segments.length}}
+                {{each segments}}
+                <div class="segment" data-segment-index="{{$index}}">
+                    <div class="segment-header">
+                        <span class="segment-speaker {{$value.speakerType}}">
+                            <i class="ri-user-voice-line"></i>
+                            {{$value.speaker}}
+                        </span>
+                        {{if $value.startTime}}
+                        <span class="segment-time">{{$value.startTime}}</span>
+                        {{/if}}
+                    </div>
+                    <div class="segment-content">{{$value.content}}</div>
+                </div>
+                {{/each}}
+            {{else}}
+                <div class="segment">
+                    <div class="segment-content" style="text-align: center; color: #91918c;">暂无剧本内容</div>
+                </div>
+            {{/if}}
+        </div>
+    </div>
+</template>

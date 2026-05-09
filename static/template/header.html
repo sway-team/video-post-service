@@ -1,0 +1,189 @@
+<!-- 仪表盘头部组件 -->
+<style>
+.header {
+    background: #ffffff;
+    border-bottom: 1px solid #e5e5e0;
+    padding: 14px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    position: sticky;
+    top: 0;
+    z-index: 99;
+}
+
+/* 移动端菜单按钮 */
+.header-menu-btn {
+    display: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #f6f6f3;
+    border: none;
+    cursor: pointer;
+    align-items: center;
+    justify-content: center;
+    color: #211922;
+    flex-shrink: 0;
+}
+.header-menu-btn i {
+    font-size: 20px;
+}
+
+.header-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #211922;
+    letter-spacing: -0.3px;
+    white-space: nowrap;
+}
+
+.header-search {
+    flex: 1;
+    max-width: 360px;
+    margin: 0 auto;
+    position: relative;
+}
+.header-search input {
+    width: 100%;
+    padding: 9px 14px 9px 36px;
+    border: 1px solid #e5e5e0;
+    border-radius: 12px;
+    font-size: 14px;
+    background: #f6f6f3;
+    outline: none;
+    transition: all 0.2s;
+}
+.header-search input:focus {
+    border-color: #e60023;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(230, 0, 35, 0.1);
+}
+.header-search input::placeholder {
+    color: #91918c;
+}
+.header-search i {
+    position: absolute;
+    left: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #91918c;
+    font-size: 16px;
+}
+
+.header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+}
+.header-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.header-btn:hover {
+    background: #e5e5e0;
+    color: #211922;
+}
+
+/* 用户头像区域 */
+.header-user {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 4px 8px 4px 4px;
+    border-radius: 10px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+.header-user:hover {
+    background: #f6f6f3;
+}
+.header-user-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #e60023 0%, #ff6b6b 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: white;
+    font-weight: 600;
+    font-size: 13px;
+}
+.header-user-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: #211922;
+    max-width: 80px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.header-user i {
+    font-size: 16px;
+    color: #91918c;
+}
+
+/* 移动端响应式 */
+@media (max-width: 768px) {
+    .header {
+        padding: 12px 16px;
+    }
+    .header-menu-btn {
+        display: flex;
+    }
+    .header-title {
+        font-size: 18px;
+    }
+    .header-search {
+        display: none;
+    }
+    .header-user-name {
+        display: none;
+    }
+    .header-actions {
+        gap: 4px;
+    }
+}
+</style>
+<template id="header-template">
+    <header class="header">
+        <!-- 移动端菜单按钮 -->
+        <button class="header-menu-btn" id="header-menu-btn">
+            <i class="ri-menu-line"></i>
+        </button>
+        
+        <h1 class="header-title" id="header-title">{{title}}</h1>
+        
+        <!-- <div class="header-search">
+            <i class="ri-search-line"></i>
+            <input type="text" placeholder="搜索素材、任务..." id="header-search-input">
+        </div> -->
+        
+        <div class="header-actions">
+            <!-- 用户信息 -->
+            <div class="header-user" id="header-user">
+                <div class="header-user-avatar" id="header-user-avatar">U</div>
+                <span class="header-user-name" id="header-user-name">加载中...</span>
+                <i class="ri-arrow-down-s-line"></i>
+            </div>
+            
+            <button class="header-btn" title="消息" id="btn-notifications">
+                <i class="ri-notification-3-line"></i>
+            </button>
+            <button class="header-btn" title="设置" id="btn-settings">
+                <i class="ri-settings-3-line"></i>
+            </button>
+        </div>
+    </header>
+</template>

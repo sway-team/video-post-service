@@ -1,0 +1,80 @@
+<style>
+/* 筛选区域样式 */
+.filter-bar {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.filter-tabs {
+    display: flex;
+    gap: 8px;
+    background: #ffffff;
+    padding: 6px;
+    border-radius: 16px;
+}
+.filter-tab {
+    padding: 10px 20px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
+    color: #62625b;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.filter-tab:hover {
+    background: #f6f6f3;
+    color: #211922;
+}
+.filter-tab.active {
+    background: #e60023;
+    color: #ffffff;
+}
+.search-input-wrapper {
+    flex: 1;
+    max-width: 400px;
+    position: relative;
+}
+.search-input-wrapper i {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    color: #91918c;
+}
+.search-input {
+    width: 100%;
+    padding: 12px 16px 12px 48px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 14px;
+    color: #211922;
+    background: #ffffff;
+    transition: all 0.2s;
+    outline: none;
+}
+.search-input:focus {
+    border-color: #e60023;
+}
+.search-input::placeholder {
+    color: #91918c;
+}
+</style>
+<template id="scripts-filter-template">
+    <div class="filter-bar">
+        <div class="filter-tabs">
+            <button class="filter-tab {{currentFilter === 'all' ? 'active' : ''}}" data-filter="all">全部</button>
+            <button class="filter-tab {{currentFilter === 'draft' ? 'active' : ''}}" data-filter="draft">草稿</button>
+            <button class="filter-tab {{currentFilter === 'ready' ? 'active' : ''}}" data-filter="ready">待生成</button>
+            <button class="filter-tab {{currentFilter === 'completed' ? 'active' : ''}}" data-filter="completed">已完成</button>
+        </div>
+        <div class="search-input-wrapper">
+            <i class="ri-search-line"></i>
+            <input type="text" class="search-input" id="search-input" placeholder="搜索剧本标题..." value="{{searchKeyword || ''}}">
+        </div>
+    </div>
+</template>

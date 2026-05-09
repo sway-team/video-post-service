@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>视频分发助手 - 设置</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+    h1 {
+      font-size: 28px;
+      margin-bottom: 8px;
+      color: white;
+      text-align: center;
+    }
+    .subtitle {
+      color: rgba(255,255,255,0.8);
+      text-align: center;
+      margin-bottom: 32px;
+      font-size: 14px;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+    }
+    .card h2 {
+      font-size: 18px;
+      margin-bottom: 16px;
+      color: #333;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    .form-group label {
+      display: block;
+      font-size: 14px;
+      color: #666;
+      margin-bottom: 8px;
+      font-weight: 500;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e5e5e5;
+      border-radius: 10px;
+      font-size: 14px;
+      transition: border-color 0.2s;
+    }
+    .form-group input:focus {
+      outline: none;
+      border-color: #667eea;
+    }
+    .btn {
+      padding: 12px 24px;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(102,126,234,0.4);
+    }
+    .btn-secondary {
+      background: #f5f5f5;
+      color: #666;
+    }
+    .btn-secondary:hover {
+      background: #e5e5e5;
+      transform: none;
+      box-shadow: none;
+    }
+    .btn-danger {
+      background: #ff4d4f;
+    }
+    .btn-danger:hover {
+      background: #ff7875;
+      box-shadow: 0 4px 12px rgba(255,77,79,0.4);
+    }
+    .status {
+      margin-top: 16px;
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: 14px;
+      display: none;
+    }
+    .status.success { background: #d4edda; color: #155724; }
+    .status.error { background: #f8d7da; color: #721c24; }
+    .help-text {
+      font-size: 12px;
+      color: #999;
+      margin-top: 6px;
+    }
+    
+    /* 登录状态 */
+    .login-status {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px;
+      background: #f8f9ff;
+      border-radius: 10px;
+      margin-bottom: 16px;
+    }
+    
+    /* 按钮组 */
+    .btn-group {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    
+    /* 平台列表 */
+    .platform-list {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .platform-item {
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .platform-item.xiaohongshu { background: #fff0f0; color: #ff2442; }
+    .platform-item.douyin { background: #f0f0ff; color: #333; }
+    .platform-item.bilibili { background: #fff0f5; color: #fb7299; }
+    .platform-item.weibo { background: #fff5f0; color: #ff8200; }
+    .platform-item.weixin { background: #f0fff0; color: #07c160; }
+    
+    /* 使用说明 */
+    .instructions {
+      line-height: 2;
+      padding-left: 20px;
+      color: #666;
+    }
+    .instructions li {
+      margin-bottom: 8px;
+    }
+    .instructions code {
+      background: #f5f5f5;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 13px;
+      color: #667eea;
+    }
+    
+    /* 版本信息 */
+    .version {
+      text-align: center;
+      color: rgba(255,255,255,0.6);
+      font-size: 12px;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>🎬 视频分发助手</h1>
+    <p class="subtitle">Chrome 插件设置</p>
+    
+    <!-- 登录状态 -->
+    <div class="card">
+      <h2>👤 账号状态</h2>
+      <div class="login-status">
+        <div id="loginStatus">
+          <span style="color: #999;">检测中...</span>
+        </div>
+        <button class="btn btn-danger" id="logoutBtn" style="display: none;">
+          退出登录
+        </button>
+      </div>
+    </div>
+    
+    <!-- 服务器配置 -->
+    <div class="card">
+      <h2>⚙️ 服务器配置</h2>
+      <div class="form-group">
+        <label>API 服务地址</label>
+        <input type="text" id="apiBase" placeholder="http://localhost:5000/api">
+        <p class="help-text">后端服务 API 地址，用于同步任务数据。留空则使用本地模式。</p>
+      </div>
+      <button class="btn" id="saveBtn">保存设置</button>
+      <div id="status" class="status"></div>
+    </div>
+    
+    <!-- 支持平台 -->
+    <div class="card">
+      <h2>📱 支持平台</h2>
+      <div class="platform-list">
+        <span class="platform-item xiaohongshu">📕 小红书</span>
+        <span class="platform-item douyin">🎵 抖音</span>
+        <span class="platform-item bilibili">📺 B站</span>
+        <span class="platform-item weibo">📱 微博</span>
+        <span class="platform-item weixin">💚 视频号</span>
+      </div>
+    </div>
+    
+    <!-- 使用说明 -->
+    <div class="card">
+      <h2>📖 使用说明</h2>
+      <ol class="instructions">
+        <li>点击插件图标，选择 <strong>「本地上传」</strong> 创建任务</li>
+        <li>填写视频标题、描述、标签，选择发布平台</li>
+        <li>点击 <strong>「分发」</strong> 按钮打开平台发布页</li>
+        <li>插件自动填写信息，手动上传视频后发布</li>
+        <li>配置 API 地址后可同步网页端任务</li>
+      </ol>
+    </div>
+    
+    <!-- 数据管理 -->
+    <div class="card">
+      <h2>💾 数据管理</h2>
+      <div class="btn-group">
+        <button class="btn btn-secondary" id="exportBtn">导出数据</button>
+        <button class="btn btn-danger" id="clearBtn">清除数据</button>
+      </div>
+      <p class="help-text" style="margin-top: 12px;">
+        导出数据：备份所有任务到本地文件<br>
+        清除数据：删除所有本地任务（不可恢复）
+      </p>
+    </div>
+    
+    <p class="version">视频分发助手 v1.0.0</p>
+  </div>
+  
+  <script src="options.js"></script>
+</body>
+</html>

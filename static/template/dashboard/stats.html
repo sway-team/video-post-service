@@ -1,0 +1,104 @@
+<!-- 仪表盘统计卡片组件 -->
+<style>
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 32px;
+}
+.stat-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+    border: none;
+    box-shadow: none;
+    transition: transform 0.2s;
+}
+.stat-card:hover {
+    transform: translateY(-2px);
+}
+.stat-card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+.stat-card-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+.stat-card-icon.red { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.stat-card-icon.green { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.stat-card-icon.sand { background: #e5e5e0; color: #62625b; }
+.stat-card-icon.warm { background: hsla(60, 20%, 98%, 0.8); color: #62625b; }
+.stat-card-value {
+    font-size: 32px;
+    font-weight: 700;
+    color: #211922;
+    letter-spacing: -1px;
+    margin-bottom: 4px;
+}
+.stat-card-label {
+    font-size: 14px;
+    color: #62625b;
+}
+</style>
+<template id="stats-template">
+    <div class="stats-grid" id="stats-grid">
+        {{if data}}
+            {{each data}}
+                <div class="stat-card">
+                    <div class="stat-card-header">
+                        <div class="stat-card-icon {{$value.iconClass}}">
+                            <i class="{{$value.icon}}"></i>
+                        </div>
+                    </div>
+                    <div class="stat-card-value">{{$value.value}}</div>
+                    <div class="stat-card-label">{{$value.label}}</div>
+                </div>
+            {{/each}}
+        {{else}}
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <div class="stat-card-icon red">
+                        <i class="ri-video-line"></i>
+                    </div>
+                </div>
+                <div class="stat-card-value" id="stat-videos">{{mediasCount}}</div>
+                <div class="stat-card-label">视频总数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <div class="stat-card-icon sand">
+                        <i class="ri-folder-image-line"></i>
+                    </div>
+                </div>
+                <div class="stat-card-value" id="stat-medias">{{totalCount}}</div>
+                <div class="stat-card-label">素材总数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <div class="stat-card-icon warm">
+                        <i class="ri-task-line"></i>
+                    </div>
+                </div>
+                <div class="stat-card-value" id="stat-tasks">{{tasksCount}}</div>
+                <div class="stat-card-label">任务总数</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-card-header">
+                    <div class="stat-card-icon green">
+                        <i class="ri-check-line"></i>
+                    </div>
+                </div>
+                <div class="stat-card-value" id="stat-completed">{{completedCount}}</div>
+                <div class="stat-card-label">成功发布</div>
+            </div>
+        {{/if}}
+    </div>
+</template>

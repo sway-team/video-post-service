@@ -1,0 +1,196 @@
+<style>
+/* 剧本列表样式 */
+.script-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 20px;
+}
+.script-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.script-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08);
+}
+.script-card-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin-bottom: 12px;
+}
+.script-card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: #211922;
+    flex: 1;
+    margin-right: 12px;
+}
+.script-type-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(43, 72, 212, 0.1);
+    color: #2b48d4;
+}
+.script-card-preview {
+    font-size: 13px;
+    color: #62625b;
+    line-height: 1.6;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 16px;
+    padding: 12px;
+    background: #f6f6f3;
+    border-radius: 12px;
+}
+.script-card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.script-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 12px;
+    color: #91918c;
+}
+.script-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.script-meta-item i { font-size: 14px; }
+.script-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+}
+.script-status.draft { background: rgba(230, 130, 0, 0.1); color: #e68200; }
+.script-status.ready { background: rgba(67, 94, 229, 0.1); color: #435ee5; }
+.script-status.completed { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.script-status.producing { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.script-status.failed { background: rgba(158, 10, 10, 0.1); color: #9e0a0a; }
+.script-actions {
+    display: flex;
+    gap: 8px;
+}
+.script-action-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.script-action-btn:hover {
+    background: #e5e5e0;
+    color: #211922;
+}
+.script-action-btn.delete:hover {
+    background: rgba(158, 10, 10, 0.1);
+    color: #9e0a0a;
+}
+
+/* 空状态样式 */
+.empty-state {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 80px 40px;
+    text-align: center;
+}
+.empty-state-icon {
+    width: 80px;
+    height: 80px;
+    background: #f6f6f3;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px;
+}
+.empty-state-icon i {
+    font-size: 40px;
+    color: #91918c;
+}
+.empty-state-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #211922;
+    margin-bottom: 8px;
+}
+.empty-state-desc {
+    font-size: 14px;
+    color: #62625b;
+    margin-bottom: 24px;
+}
+</style>
+<template id="scripts-list-template">
+    {{if scripts}}
+    <div class="script-grid" id="script-grid">
+        {{each scripts}}
+        <div class="script-card" data-script-id="{{$value.id}}">
+            <div class="script-card-header">
+                <div class="script-card-title">{{$value.title}}</div>
+                <span class="script-type-badge">{{$value.typeName}}</span>
+            </div>
+            <div class="script-card-preview">{{$value.preview}}</div>
+            <div class="script-card-footer">
+                <div class="script-meta">
+                    <span class="script-meta-item">
+                        <i class="ri-time-line"></i>
+                        {{$value.createdTime}}
+                    </span>
+                    <span class="script-meta-item">
+                        <i class="ri-file-text-line"></i>
+                        {{$value.wordCount}}字
+                    </span>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="script-status {{$value.status}}">{{$value.statusName}}</span>
+                    <div class="script-actions">
+                        <button class="script-action-btn" data-action="edit" title="编辑">
+                            <i class="ri-edit-line"></i>
+                        </button>
+                        <button class="script-action-btn delete" data-action="delete" title="删除">
+                            <i class="ri-delete-bin-line"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {{/each}}
+    </div>
+    {{else}}
+    <div class="empty-state" id="empty-state">
+        <div class="empty-state-icon">
+            <i class="ri-file-text-line"></i>
+        </div>
+        <h3 class="empty-state-title">暂无剧本</h3>
+        <p class="empty-state-desc">点击上方按钮，从文本素材生成第一个剧本</p>
+        <button class="btn-primary" id="btn-create-empty">
+            <i class="ri-add-line"></i>
+            生成剧本
+        </button>
+    </div>
+    {{/if}}
+</template>

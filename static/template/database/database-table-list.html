@@ -1,0 +1,97 @@
+<style>
+/* 左侧表格列表样式 */
+.tables-panel {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px;
+}
+.panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+.panel-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: #211922;
+}
+.panel-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #e0e0d9;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #211922;
+    font-size: 16px;
+    transition: background 0.2s;
+}
+.panel-btn:hover { background: #d8d8d3; }
+.table-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+.table-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: #62625b;
+    justify-content: space-between;
+}
+.table-item:hover {
+    background: #f6f6f3;
+    color: #211922;
+}
+.table-item.active {
+    background: rgba(230, 0, 35, 0.1);
+    color: #e60023;
+}
+.table-item i { font-size: 18px; }
+.table-item span { flex: 1; font-size: 14px; font-weight: 500; }
+.table-item .count {
+    font-size: 12px;
+    padding: 2px 8px;
+    background: #f6f6f3;
+    border-radius: 10px;
+    color: #62625b;
+}
+</style>
+<template id="database-table-list-template">
+    <div class="tables-panel">
+        <div class="panel-header">
+            <h2 class="panel-title">数据表</h2>
+            <button class="panel-btn" id="btn-add-table" title="执行自定义查询">
+                <i class="ri-add-line"></i>
+            </button>
+        </div>
+        <div class="table-list" id="table-list">
+            {{if tables}}
+                {{each tables}}
+                <div class="table-item {{$index === 0 ? 'active' : ''}}" data-table="{{$value.name}}">
+                  <div>
+                    <i class="ri-table-2"></i>
+                    <span>{{$value.name}}</span>
+                  </div>
+                  <div>
+                    <span class="count">{{$value.count || 0}}</span>
+                  </div>
+                </div>
+                {{/each}}
+            {{else}}
+                <div class="table-item" style="cursor: default; color: #91918c;">
+                    <i class="ri-inbox-line"></i>
+                    <span>暂无数据表</span>
+                </div>
+            {{/if}}
+        </div>
+    </div>
+</template>

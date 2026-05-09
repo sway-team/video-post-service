@@ -1,0 +1,286 @@
+<!-- 分发任务列表组件 -->
+<style>
+.distribute-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.task-card {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 20px 24px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    transition: all 0.2s;
+    cursor: pointer;
+}
+.task-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+}
+.task-thumb {
+    width: 80px;
+    height: 80px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #f6f6f3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.task-thumb img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.task-thumb i {
+    font-size: 32px;
+    color: #91918c;
+}
+.task-info {
+    flex: 1;
+    min-width: 0;
+}
+.task-title {
+    font-size: 15px;
+    font-weight: 600;
+    color: #211922;
+    margin-bottom: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.task-meta {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 13px;
+    color: #62625b;
+}
+.task-meta-item {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.task-meta-item i {
+    font-size: 16px;
+}
+.platform-tags {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+.platform-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 12px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #ffffff;
+}
+.platform-tag.weixin { background-color: #07c160; }
+.platform-tag.douyin { background-color: #000000; }
+.platform-tag.xiaohongshu { background-color: #ff2442; }
+.platform-tag.bilibili { background-color: #00a1d6; }
+.platform-tag.weibo { background-color: #ff8200; }
+.task-desc {
+    font-size: 13px;
+    color: #62625b;
+    line-height: 1.5;
+    margin-bottom: 6px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+}
+.task-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.task-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    color: #625d57;
+    background-color: #f5f3f0;
+}
+
+/* 状态标签 */
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 16px;
+    border-radius: 16px;
+    font-size: 12px;
+    font-weight: 600;
+    flex-shrink: 0;
+}
+.status-badge.pending { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.status-badge.running { background: rgba(43, 72, 212, 0.1); color: #2b48d4; }
+.status-badge.success { background: rgba(16, 60, 37, 0.1); color: #103c25; }
+.status-badge.failed { background: rgba(158, 10, 10, 0.1); color: #9e0a0a; }
+.status-badge i {
+    font-size: 14px;
+}
+
+/* 操作按钮 */
+.task-actions {
+    display: flex;
+    gap: 8px;
+    flex-shrink: 0;
+}
+.task-action-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.task-action-btn:hover {
+    background: #e5e5e0;
+    color: #211922;
+}
+.task-action-btn.delete:hover {
+    background: rgba(158, 10, 10, 0.1);
+    color: #9e0a0a;
+}
+
+/* 空状态 */
+.distribute-empty {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 80px 40px;
+    text-align: center;
+}
+.distribute-empty-icon {
+    width: 80px;
+    height: 80px;
+    background: #f6f6f3;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 24px;
+}
+.distribute-empty-icon i {
+    font-size: 40px;
+    color: #91918c;
+}
+.distribute-empty-title {
+    font-size: 20px;
+    font-weight: 700;
+    color: #211922;
+    margin-bottom: 8px;
+}
+.distribute-empty-desc {
+    font-size: 14px;
+    color: #62625b;
+    margin-bottom: 24px;
+}
+.distribute-empty-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: #e60023;
+    color: #ffffff;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+.distribute-empty-btn:hover {
+    background: #c7001f;
+}
+
+@media (max-width: 768px) {
+    .task-card {
+        flex-wrap: wrap;
+        padding: 16px;
+    }
+    .task-thumb {
+        width: 60px;
+        height: 60px;
+    }
+    .status-badge {
+        padding: 6px 12px;
+        font-size: 11px;
+    }
+}
+</style>
+<template id="distribute-list-template">
+    <div id="distribute-list-container">
+        {{if hasTasks}}
+            <div class="distribute-list">
+                {{each tasks}}
+                    <div class="task-card" data-id="{{$value.id}}">
+                        <div class="task-thumb">
+                            {{if $value.cover_url}}
+                                <img src="{{$value.cover_url}}" alt="">
+                            {{else}}
+                                <i class="ri-video-line"></i>
+                            {{/if}}
+                        </div>
+                        <div class="task-info">
+                            <div class="task-title">{{$value.title}}</div>
+                            {{if $value.description}}
+                            <div class="task-desc" title="{{$value.description}}">{{$value.description}}</div>
+                            {{/if}}
+                            {{if $value.tags}}
+                            <div class="task-tags">
+                                {{each $value.tags}}
+                                <span class="task-tag">{{$value}}</span>
+                                {{/each}}
+                            </div>
+                            {{/if}}
+                            <div class="task-meta">
+                                <span class="task-meta-item">
+                                    <i class="ri-calendar-line"></i>
+                                    {{$value.created_at}}
+                                </span>
+                            </div>
+                        </div>
+                        <span class="status-badge {{$value.status}}">
+                            <i class="{{$value.statusIcon}}"></i>
+                            {{$value.statusText}}
+                        </span>
+                        <div class="task-actions">
+                            <button class="task-action-btn delete" data-id="{{$value.id}}" title="删除">
+                                <i class="ri-delete-bin-line"></i>
+                            </button>
+                        </div>
+                    </div>
+                {{/each}}
+            </div>
+        {{else}}
+            <div class="distribute-empty">
+                <div class="distribute-empty-icon">
+                    <i class="ri-send-plane-line"></i>
+                </div>
+                <h3 class="distribute-empty-title">暂无分发任务</h3>
+                <p class="distribute-empty-desc">创建第一个分发任务，一键发布到多个平台</p>
+                <button class="distribute-empty-btn" id="btn-create-task-empty">
+                    <i class="ri-add-line"></i>
+                    <span>创建任务</span>
+                </button>
+            </div>
+        {{/if}}
+    </div>
+</template>

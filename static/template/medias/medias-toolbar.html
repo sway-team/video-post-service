@@ -1,0 +1,59 @@
+<style>
+/* 工具栏样式 */
+.page-toolbar {
+    background: #ffffff;
+    border-bottom: 1px solid #e5e5e0;
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+.toolbar-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e5e5e0;
+    color: #211922;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.toolbar-btn:hover {
+    background: #d8d8d3;
+}
+.toolbar-btn i { font-size: 18px; }
+.toolbar-btn.primary {
+    background: #e60023;
+    color: #ffffff;
+}
+.toolbar-btn.primary:hover {
+    background: #c7001f;
+}
+.toolbar-btn.success {
+    background: rgba(16, 60, 37, 0.1);
+    color: #103c25;
+}
+.toolbar-btn.success:hover {
+    background: rgba(16, 60, 37, 0.2);
+}
+.toolbar-btn.danger {
+    background: rgba(158, 10, 10, 0.1);
+    color: #9e0a0a;
+}
+.toolbar-btn.danger:hover {
+    background: rgba(158, 10, 10, 0.2);
+}
+</style>
+<template id="medias-toolbar-template">
+    <div class="page-toolbar">
+        <button class="toolbar-btn primary" id="btn-upload">
+            <i class="ri-upload-cloud-line"></i>
+            上传素材
+        </button>
+    </div>
+</template>

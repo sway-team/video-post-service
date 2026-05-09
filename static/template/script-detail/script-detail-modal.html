@@ -1,0 +1,274 @@
+<style>
+/* 模态框样式 */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.4);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s;
+}
+.modal-overlay.show {
+    opacity: 1;
+    visibility: visible;
+}
+.modal {
+    background: #ffffff;
+    border-radius: 24px;
+    width: 100%;
+    max-width: 500px;
+    max-height: 90vh;
+    overflow: hidden;
+    transform: scale(0.95) translateY(20px);
+    transition: transform 0.3s;
+}
+.modal-overlay.show .modal {
+    transform: scale(1) translateY(0);
+}
+.modal-header {
+    padding: 24px 28px;
+    border-bottom: 1px solid #e5e5e0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #211922;
+}
+.modal-close {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.modal-close:hover {
+    background: #e5e5e0;
+    color: #211922;
+}
+.modal-body {
+    padding: 24px 28px;
+    max-height: calc(90vh - 160px);
+    overflow-y: auto;
+}
+.modal-footer {
+    padding: 16px 28px;
+    border-top: 1px solid #e5e5e0;
+    display: flex;
+    gap: 12px;
+    justify-content: flex-end;
+}
+.form-group {
+    margin-bottom: 20px;
+}
+.form-group:last-child {
+    margin-bottom: 0;
+}
+.form-label {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+    color: #211922;
+    margin-bottom: 8px;
+}
+.form-select, .form-input, .form-textarea {
+    width: 100%;
+    padding: 14px 16px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 14px;
+    color: #211922;
+    background: #ffffff;
+    transition: all 0.2s;
+}
+.form-select:focus, .form-input:focus, .form-textarea:focus {
+    outline: none;
+    border-color: #e60023;
+}
+.form-textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+/* 音色选择 */
+.voice-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+.voice-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f6f6f3;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.voice-item:hover {
+    background: #e5e5e0;
+}
+.voice-item.selected {
+    background: rgba(230, 0, 35, 0.1);
+    border: 2px solid #e60023;
+}
+.voice-item input {
+    display: none;
+}
+.voice-radio {
+    width: 20px;
+    height: 20px;
+    border: 2px solid #d5d5d0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.voice-item.selected .voice-radio {
+    border-color: #e60023;
+    background: #e60023;
+}
+.voice-item.selected .voice-radio::after {
+    content: '';
+    width: 8px;
+    height: 8px;
+    background: white;
+    border-radius: 50%;
+}
+.voice-info {
+    flex: 1;
+}
+.voice-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #211922;
+}
+.voice-desc {
+    font-size: 12px;
+    color: #62625b;
+}
+
+.btn-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e5e5e0;
+    color: #211922;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-secondary:hover {
+    background: #d8d8d3;
+}
+.btn-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    background: #e60023;
+    color: #ffffff;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.btn-primary:hover {
+    background: #c7001f;
+}
+.btn-primary i, .btn-secondary i { font-size: 18px; }
+</style>
+<template id="script-detail-modal-template">
+    <!-- 角色配置模态框 -->
+    <div class="modal-overlay" id="character-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title" id="character-modal-title">配置角色音色</h2>
+                <button class="modal-close" id="btn-close-character">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">角色名称</label>
+                    <input type="text" id="character-name" class="form-input" placeholder="输入角色名称" readonly>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">选择音色</label>
+                    <div class="voice-list" id="voice-list">
+                        {{if voices.length}}
+                            {{each voices}}
+                            <div class="voice-item" data-voice="{{$value.id}}">
+                                <div class="voice-radio"></div>
+                                <div class="voice-info">
+                                    <div class="voice-name">{{$value.name}}</div>
+                                    <div class="voice-desc">{{$value.description}}</div>
+                                </div>
+                            </div>
+                            {{/each}}
+                        {{else}}
+                            <div class="voice-item" style="cursor: default; justify-content: center;">
+                                <span style="color: #91918c;">暂无可用音色</span>
+                            </div>
+                        {{/if}}
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="btn-cancel-character">取消</button>
+                <button type="button" class="btn-primary" id="btn-save-character">
+                    <i class="ri-save-line"></i>
+                    保存
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 重新生成确认弹窗 -->
+    <div class="modal-overlay" id="regenerate-modal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 class="modal-title">重新生成剧本</h2>
+                <button class="modal-close" id="btn-close-regenerate">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <p style="color: #62625b; margin-bottom: 16px;">是否基于原始文本重新生成剧本？当前剧本内容将被覆盖。</p>
+                <div class="form-group">
+                    <label class="form-label">修改建议（可选）</label>
+                    <textarea id="regenerate-feedback" class="form-textarea" placeholder="输入修改建议，如：让对话更自然、增加情感描写..."></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="btn-cancel-regenerate">取消</button>
+                <button type="button" class="btn-primary" id="btn-confirm-regenerate">
+                    <i class="ri-refresh-line"></i>
+                    重新生成
+                </button>
+            </div>
+        </div>
+    </div>
+</template>

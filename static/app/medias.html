@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>素材库 - 视频分发工具</title>
+    <!-- 引入 RemixIcon 图标库 -->
+    <link href="/static/css/medias.css" rel="stylesheet">
+    <link href="/static/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            margin: 0; 
+            background-color: #f6f6f3;
+            color: #211922;
+        }
+        
+        /* 主内容区 */
+        .main-content {
+            margin-left: 256px;
+            min-height: 100vh;
+        }
+        
+        /* 页面内容 */
+        .page-content {
+            padding: 24px 32px;
+            display: flex;
+            gap: 24px;
+        }
+        
+        .content-area {
+            flex: 1;
+        }
+        
+        /* 响应式 */
+        @media (max-width: 768px) {
+            .main-content { margin-left: 0; }
+            .page-content { padding: 16px; flex-direction: column; }
+        }
+        
+        /* 移动端文件夹切换按钮 */
+        .folder-toggle-btn {
+            display: none;
+            position: fixed;
+            bottom: 80px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            background: #e60023;
+            color: white;
+            border: none;
+            box-shadow: 0 4px 12px rgba(230, 0, 35, 0.3);
+            cursor: pointer;
+            z-index: 999;
+            font-size: 22px;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        @media (max-width: 768px) {
+            .folder-toggle-btn {
+                display: flex;
+            }
+        }
+        .file-list{
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+            gap: 4px;
+        }
+    </style>
+</head>
+<body>
+    <!-- 侧边栏 -->
+    <sidebar class="app_element"></sidebar>
+
+    <!-- 移动端文件夹切换按钮 -->
+    <button class="folder-toggle-btn" id="folder-toggle-btn" title="文件夹">
+        <i class="ri-folder-line"></i>
+    </button>
+    
+    <!-- 移动端文件夹遮罩层 -->
+    <div class="folder-mobile-overlay" id="folder-mobile-overlay"></div>
+
+    <!-- 主内容区 -->
+    <main class="main-content">
+        <!-- 统一头部组件 -->
+        <header class="app_element" data-init-data="header"></header>
+
+        <!-- 工具栏组件 -->
+        <medias-toolbar class="app_element" data-path="medias"></medias-toolbar>
+
+        <!-- 页面内容 -->
+        <div class="page-content">
+            <!-- 文件夹面板组件 -->
+            <medias-folder-panel data-id="folder-panel" class="app_element" data-path="medias"></medias-folder-panel>
+
+            <!-- 右侧内容区 -->
+            <div class="content-area">
+                <!-- 搜索栏组件 -->
+                <medias-search data-id="medias-search" class="app_element" data-path="medias"></medias-search>
+                <!-- 媒体网格组件 -->
+                <medias-grid data-id="medias-grid" class="app_element" data-path="medias"></medias-grid>
+
+                <!-- 分页组件 -->
+                <medias-pagination data-id="texts-pagination" class="app_element" data-path="medias"></medias-pagination>
+            </div>
+        </div>
+    </main>
+
+    <!-- 上传弹窗 -->
+    <div class="modal-overlay" id="upload-modal">
+        <div class="modal" style="max-width: 800px;">
+            <div class="modal-header">
+                <h2 class="modal-title">上传素材</h2>
+                <button class="modal-close" id="btn-close-upload">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            
+            <div class="upload-dropzone" id="upload-dropzone">
+                <div class="upload-dropzone-icon">
+                    <i class="ri-upload-cloud-2-line"></i>
+                </div>
+                <h3>拖拽文件到这里</h3>
+                <p>支持视频、图片、音频文件</p>
+                <button class="upload-dropzone-btn" id="btn-select-file">
+                    选择文件
+                </button>
+                <input type="file" id="file-input" multiple class="hidden" accept="image/*,video/*,audio/*">
+            </div>
+            
+            <div class="file-list-container" id="file-list-container" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+                    <span style="font-size: 14px; font-weight: 600;">已选择 <span id="file-count" style="color: #e60023;">0</span> 个文件</span>
+                    <button id="btn-clear-files" style="background: none; border: none; color: #9e0a0a; font-size: 12px; cursor: pointer;">清空列表</button>
+                </div>
+                <div class="file-list" id="file-list"></div>
+            </div>
+            
+            <div class="upload-progress" id="upload-progress" style="display: none;"></div>
+            
+            <div class="modal-actions" id="upload-actions" style="display: none;">
+                <button class="modal-btn cancel" id="btn-cancel-upload">取消</button>
+                <button class="modal-btn confirm" id="btn-start-upload">开始上传</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 创建文件夹弹窗 -->
+    <div class="modal-overlay" id="create-folder-modal">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">创建文件夹</h2>
+                <button class="modal-close" id="btn-close-modal">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="modal-form-group">
+                <label class="modal-form-label">文件夹名称</label>
+                <input type="text" name="folderName" class="modal-form-input" placeholder="输入文件夹名称" id="folder-name-input">
+            </div>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" id="btn-cancel">取消</button>
+                <button class="modal-btn confirm" id="btn-create">创建</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 删除确认弹窗 -->
+    <div class="modal-overlay" id="delete-modal">
+        <div class="modal" style="max-width: 400px;">
+            <div class="modal-header">
+                <h2 class="modal-title">确认删除</h2>
+                <button class="modal-close" id="btn-close-delete-modal">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <p style="font-size: 14px; color: #62625b;">确定要删除选中的 <span id="delete-count" style="color: #9e0a0a; font-weight: 600;">0</span> 个素材吗？此操作无法撤销。</p>
+            <div class="modal-actions">
+                <button class="modal-btn cancel" id="btn-cancel-delete">取消</button>
+                <button class="modal-btn danger" id="btn-confirm-delete">删除</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 预览弹窗 -->
+    <div class="modal-overlay" id="preview-modal">
+        <div class="modal" style="max-width: 800px; max-height: 90vh;">
+            <div class="modal-header" style="padding-bottom: 16px; border-bottom: 1px solid #e5e5e0;">
+                <h2 class="modal-title">素材预览</h2>
+                <button class="modal-close" id="btn-close-preview">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div id="preview-container" style="text-align: center;"></div>
+        </div>
+    </div>
+
+    <!-- 加载组件库 -->
+    <script src="/static/js/comp/jquery-3.7.1.min.js"></script>
+    <script src="/static/js/comp/art-template-web-4.13.2.js"></script>
+    <script src="/static/js/comp/jquery.appmanager.js"></script>
+    <script src="/static/js/comp/common.js"></script>
+    <script src="/static/js/pages/medias.js"></script>
+</body>
+</html>

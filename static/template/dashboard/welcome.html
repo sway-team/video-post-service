@@ -1,0 +1,23 @@
+<!-- 仪表盘欢迎区域组件 -->
+<style>
+.welcome-section {
+    margin-bottom: 32px;
+}
+.welcome-title {
+    font-size: 28px;
+    font-weight: 700;
+    color: #211922;
+    letter-spacing: -1.2px;
+    margin-bottom: 8px;
+}
+.welcome-subtitle {
+    font-size: 14px;
+    color: #62625b;
+}
+</style>
+<template id="welcome-template">
+    <div class="welcome-section">
+        <h2 class="welcome-title" id="welcome-title">{{greeting}}，{{username}}</h2>
+        <p class="welcome-subtitle" id="welcome-subtitle">{{subtitle}}</p>
+    </div>
+</template>

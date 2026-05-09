@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>注册 - 视频分发工具</title>
+    <link href="/static/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { 
+            box-sizing: border-box; 
+            margin: 0;
+            padding: 0;
+        }
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f6f6f3;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .register-container {
+            width: 100%;
+            max-width: 420px;
+            padding: 20px;
+        }
+        
+        .register-card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 48px 40px;
+            box-shadow: 0 4px 24px rgba(0, 0, 0, 0.06);
+        }
+        
+        .register-header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        .register-logo {
+            width: 64px;
+            height: 64px;
+            background: #e60023;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            color: white;
+            font-size: 32px;
+            font-weight: 700;
+        }
+        .register-title {
+            font-size: 24px;
+            font-weight: 700;
+            color: #211922;
+            letter-spacing: -0.5px;
+            margin-bottom: 8px;
+        }
+        .register-subtitle {
+            font-size: 14px;
+            color: #62625b;
+        }
+        
+        .register-form {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .form-label {
+            font-size: 13px;
+            font-weight: 600;
+            color: #211922;
+            letter-spacing: -0.2px;
+        }
+        .form-input-wrapper {
+            position: relative;
+        }
+        .form-input-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: #91918c;
+            font-size: 20px;
+        }
+        .form-input {
+            width: 100%;
+            padding: 14px 16px 14px 48px;
+            border: 2px solid #e5e5e0;
+            border-radius: 16px;
+            font-size: 15px;
+            color: #211922;
+            background: #ffffff;
+            transition: all 0.2s;
+            outline: none;
+        }
+        .form-input::placeholder {
+            color: #91918c;
+        }
+        .form-input:focus {
+            border-color: #e60023;
+            background: #fafafa;
+        }
+        .form-input.error {
+            border-color: #9e0a0a;
+        }
+        
+        /* 验证码区域 */
+        .code-input-wrapper {
+            display: flex;
+            gap: 12px;
+        }
+        .code-input-wrapper .form-input-wrapper {
+            flex: 1;
+        }
+        .send-code-btn {
+            padding: 14px 20px;
+            background: #f6f6f3;
+            border: 2px solid #e5e5e0;
+            border-radius: 16px;
+            font-size: 13px;
+            font-weight: 600;
+            color: #211922;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .send-code-btn:hover:not(:disabled) {
+            background: #e5e5e0;
+            border-color: #d5d5d0;
+        }
+        .send-code-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        /* 提交按钮 */
+        .register-btn {
+            width: 100%;
+            padding: 16px;
+            background: #e60023;
+            border: none;
+            border-radius: 16px;
+            font-size: 15px;
+            font-weight: 600;
+            color: #ffffff;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+        }
+        .register-btn:hover:not(:disabled) {
+            background: #c7001f;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(230, 0, 35, 0.3);
+        }
+        .register-btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
+        }
+        
+        /* 登录提示 */
+        .login-hint {
+            text-align: center;
+            margin-top: 24px;
+            font-size: 13px;
+            color: #62625b;
+        }
+        .login-hint a {
+            color: #2b48d4;
+            text-decoration: none;
+            font-weight: 600;
+            transition: color 0.2s;
+        }
+        .login-hint a:hover {
+            color: #e60023;
+        }
+        
+        /* 提示信息 */
+        .form-hint {
+            font-size: 12px;
+            color: #91918c;
+            margin-top: 4px;
+        }
+        
+        /* 错误提示 */
+        .error-message {
+            background: rgba(158, 10, 10, 0.1);
+            color: #9e0a0a;
+            padding: 12px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            margin-bottom: 16px;
+            display: none;
+        }
+        .error-message.show {
+            display: block;
+        }
+        
+        /* 加载状态 */
+        .loading-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.9);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all 0.3s;
+        }
+        .loading-overlay.show {
+            opacity: 1;
+            visibility: visible;
+        }
+        .loading-spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid #e5e5e0;
+            border-top-color: #e60023;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        /* 密码强度 */
+        .password-strength {
+            display: flex;
+            gap: 4px;
+            margin-top: 8px;
+        }
+        .strength-bar {
+            flex: 1;
+            height: 4px;
+            background: #e5e5e0;
+            border-radius: 2px;
+            transition: background 0.2s;
+        }
+        .strength-bar.active.weak { background: #e60023; }
+        .strength-bar.active.medium { background: #f5a623; }
+        .strength-bar.active.strong { background: #7ed321; }
+        .strength-text {
+            font-size: 12px;
+            color: #91918c;
+            margin-top: 4px;
+        }
+    </style>
+</head>
+<body>
+    <div class="loading-overlay" id="loading">
+        <div class="loading-spinner"></div>
+    </div>
+
+    <div class="register-container">
+        <div class="register-card">
+            <div class="register-header">
+                <div class="register-logo">
+                    <i class="ri-video-line"></i>
+                </div>
+                <h1 class="register-title">创建账号</h1>
+                <p class="register-subtitle">加入 VideoPost 开始创作</p>
+            </div>
+
+            <div class="error-message" id="errorMsg"></div>
+
+            <form class="register-form" id="registerForm">
+                <div class="form-group">
+                    <label class="form-label">手机号</label>
+                    <div class="form-input-wrapper">
+                        <i class="ri-smartphone-line"></i>
+                        <input type="tel" name="phone" class="form-input" id="phoneInput" placeholder="请输入手机号" maxlength="11" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">设置密码</label>
+                    <div class="form-input-wrapper">
+                        <i class="ri-lock-password-line"></i>
+                        <input type="password" name="password" class="form-input" id="passwordInput" placeholder="请设置登录密码" minlength="6" required>
+                    </div>
+                    <div class="password-strength" id="passwordStrength">
+                        <div class="strength-bar" id="strength1"></div>
+                        <div class="strength-bar" id="strength2"></div>
+                        <div class="strength-bar" id="strength3"></div>
+                    </div>
+                    <p class="strength-text" id="strengthText">请设置至少6位密码</p>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">确认密码</label>
+                    <div class="form-input-wrapper">
+                        <i class="ri-lock-line"></i>
+                        <input type="password" name="confirmPassword" class="form-input" id="confirmInput" placeholder="请再次输入密码" minlength="6" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label class="form-label">验证码</label>
+                    <div class="code-input-wrapper">
+                        <div class="form-input-wrapper">
+                            <i class="ri-shield-key-line"></i>
+                            <input type="text" name="code" class="form-input" id="codeInput" placeholder="请输入验证码" maxlength="6" required>
+                        </div>
+                        <button type="button" class="send-code-btn" id="sendCodeBtn">
+                            获取验证码
+                        </button>
+                    </div>
+                    <p class="form-hint">测试环境验证码：123456</p>
+                </div>
+
+                <button type="submit" class="register-btn" id="registerBtn">
+                    <span>注册</span>
+                    <i class="ri-arrow-right-line"></i>
+                </button>
+            </form>
+
+            <div class="login-hint">
+                已有账号？<a href="/app/login">立即登录</a>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = '/api';
+        
+        // DOM 元素
+        const form = document.getElementById('registerForm');
+        const phoneInput = document.getElementById('phoneInput');
+        const passwordInput = document.getElementById('passwordInput');
+        const confirmInput = document.getElementById('confirmInput');
+        const codeInput = document.getElementById('codeInput');
+        const sendCodeBtn = document.getElementById('sendCodeBtn');
+        const registerBtn = document.getElementById('registerBtn');
+        const errorMsg = document.getElementById('errorMsg');
+        const loading = document.getElementById('loading');
+        const strength1 = document.getElementById('strength1');
+        const strength2 = document.getElementById('strength2');
+        const strength3 = document.getElementById('strength3');
+        const strengthText = document.getElementById('strengthText');
+
+        // 显示错误
+        function showError(msg) {
+            errorMsg.textContent = msg;
+            errorMsg.classList.add('show');
+        }
+
+        // 隐藏错误
+        function hideError() {
+            errorMsg.classList.remove('show');
+        }
+
+        // 显示加载
+        function showLoading() {
+            loading.classList.add('show');
+            registerBtn.disabled = true;
+        }
+
+        // 隐藏加载
+        function hideLoading() {
+            loading.classList.remove('show');
+            registerBtn.disabled = false;
+        }
+
+        // 手机号验证
+        function isValidPhone(phone) {
+            return /^1[3-9]\d{9}$/.test(phone);
+        }
+
+        // 密码强度检测
+        function checkPasswordStrength(password) {
+            let strength = 0;
+            if (password.length >= 6) strength++;
+            if (password.length >= 8) strength++;
+            if (/[A-Z]/.test(password) && /[a-z]/.test(password) && /[0-9]/.test(password)) strength++;
+            return Math.min(strength, 3);
+        }
+
+        // 更新密码强度显示
+        passwordInput.addEventListener('input', function() {
+            const password = this.value;
+            const strength = checkPasswordStrength(password);
+            
+            [strength1, strength2, strength3].forEach((bar, index) => {
+                bar.classList.remove('active', 'weak', 'medium', 'strong');
+                if (index < strength) {
+                    bar.classList.add('active');
+                    if (strength === 1) bar.classList.add('weak');
+                    else if (strength === 2) bar.classList.add('medium');
+                    else bar.classList.add('strong');
+                }
+            });
+
+            if (password.length === 0) {
+                strengthText.textContent = '请设置至少6位密码';
+            } else if (strength === 1) {
+                strengthText.textContent = '密码强度：弱';
+            } else if (strength === 2) {
+                strengthText.textContent = '密码强度：中';
+            } else {
+                strengthText.textContent = '密码强度：强';
+            }
+        });
+
+        // 发送验证码
+        let countdown = 0;
+        let countdownTimer = null;
+
+        sendCodeBtn.addEventListener('click', async function() {
+            const phone = phoneInput.value.trim();
+            
+            if (!phone) {
+                showError('请输入手机号');
+                phoneInput.focus();
+                return;
+            }
+            
+            if (!isValidPhone(phone)) {
+                showError('手机号格式不正确');
+                phoneInput.focus();
+                return;
+            }
+
+            hideError();
+            this.disabled = true;
+            countdown = 60;
+            
+            try {
+                const res = await fetch(`${API_BASE}/auth/send-sms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone })
+                });
+                const data = await res.json();
+                
+                if (data.code === 0) {
+                    strengthText.textContent = '验证码已发送';
+                } else {
+                    showError(data.msg || '发送失败');
+                    resetSendBtn();
+                }
+            } catch (e) {
+                showError('网络错误，请重试');
+                resetSendBtn();
+            }
+            
+            function resetSendBtn() {
+                countdown = 0;
+                clearInterval(countdownTimer);
+                sendCodeBtn.disabled = false;
+                sendCodeBtn.textContent = '获取验证码';
+            }
+            
+            countdownTimer = setInterval(() => {
+                countdown--;
+                sendCodeBtn.textContent = `${countdown}s后重发`;
+                if (countdown <= 0) {
+                    clearInterval(countdownTimer);
+                    sendCodeBtn.disabled = false;
+                    sendCodeBtn.textContent = '获取验证码';
+                }
+            }, 1000);
+        });
+
+        // 表单提交
+        form.addEventListener('submit', async function(e) {
+            e.preventDefault();
+            hideError();
+
+            const phone = phoneInput.value.trim();
+            const password = passwordInput.value;
+            const confirmPassword = confirmInput.value;
+            const code = codeInput.value.trim();
+
+            // 验证
+            if (!phone) {
+                showError('请输入手机号');
+                phoneInput.focus();
+                return;
+            }
+            if (!isValidPhone(phone)) {
+                showError('手机号格式不正确');
+                phoneInput.focus();
+                return;
+            }
+            if (!password || password.length < 6) {
+                showError('密码至少6位');
+                passwordInput.focus();
+                return;
+            }
+            if (password !== confirmPassword) {
+                showError('两次密码输入不一致');
+                confirmInput.focus();
+                return;
+            }
+            if (!code) {
+                showError('请输入验证码');
+                codeInput.focus();
+                return;
+            }
+
+            showLoading();
+
+            try {
+                // 先验证验证码
+                const smsRes = await fetch(`${API_BASE}/auth/login/sms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, code })
+                });
+                const smsData = await smsRes.json();
+
+                if (smsData.code !== 0) {
+                    showError(smsData.msg || '验证码错误');
+                    hideLoading();
+                    return;
+                }
+
+                // 验证码通过后注册
+                const regRes = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone, password, nickname: `用户${phone.slice(-4)}` })
+                });
+                const regData = await regRes.json();
+
+                if (regData.code === 0) {
+                    // 保存 token
+                    localStorage.setItem('token', regData.data.token);
+                    localStorage.setItem('user', JSON.stringify(regData.data.user));
+                    
+                    // 跳转到首页
+                    window.location.href = '/app/dashboard';
+                } else {
+                    showError(regData.msg || '注册失败');
+                }
+            } catch (e) {
+                showError('网络错误，请重试');
+            }
+
+            hideLoading();
+        });
+
+        // 输入时清除错误
+        [phoneInput, passwordInput, confirmInput, codeInput].forEach(input => {
+            input.addEventListener('input', hideError);
+        });
+    </script>
+</body>
+</html>

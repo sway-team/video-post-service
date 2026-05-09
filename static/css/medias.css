@@ -1,0 +1,281 @@
+/* 隐藏类 */
+.hidden {
+    display: none !important;
+}
+
+/* 通用模态框 */
+.modal-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    opacity: 0;
+    visibility: hidden;
+    transition: all 0.3s;
+}
+.modal-overlay.show {
+    opacity: 1;
+    visibility: visible;
+}
+.modal {
+    background: #ffffff;
+    border-radius: 20px;
+    padding: 24px;
+    max-width: 500px;
+    width: 90%;
+    max-height: 90vh;
+    overflow-y: auto;
+    transform: translateY(20px);
+    transition: transform 0.3s;
+}
+.modal-overlay.show .modal {
+    transform: translateY(0);
+}
+.modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+}
+.modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: #211922;
+}
+.modal-close {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    font-size: 18px;
+}
+.modal-close:hover {
+    background: #e5e5e0;
+}
+.modal-actions {
+    display: flex;
+    gap: 12px;
+    margin-top: 24px;
+}
+.modal-btn {
+    flex: 1;
+    padding: 12px 20px;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+}
+.modal-btn.cancel {
+    background: #e5e5e0;
+    color: #000000;
+}
+.modal-btn.cancel:hover {
+    background: #d8d8d3;
+}
+.modal-btn.confirm {
+    background: #e60023;
+    color: #ffffff;
+}
+.modal-btn.confirm:hover {
+    background: #ad081b;
+}
+.modal-btn.confirm:disabled {
+    background: #c8c8c1;
+    cursor: not-allowed;
+}
+.modal-btn.danger {
+    background: #9e0a0a;
+    color: white;
+}
+.modal-btn.danger:hover {
+    background: #7a0808;
+}
+
+/* 表单 */
+.modal-form-group {
+    margin-bottom: 16px;
+}
+.modal-form-label {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #62625b;
+    margin-bottom: 8px;
+}
+.modal-form-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid #91918c;
+    border-radius: 16px;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+.modal-form-input:focus {
+    border-color: #435ee5;
+    box-shadow: 0 0 0 2px rgba(67, 94, 229, 0.2);
+}
+
+/* 上传区域 */
+.upload-dropzone {
+    border: 2px dashed #e5e5e0;
+    border-radius: 20px;
+    padding: 48px 24px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.upload-dropzone:hover {
+    border-color: #91918c;
+    background: #f6f6f3;
+}
+.upload-dropzone-icon {
+    width: 64px;
+    height: 64px;
+    background: #f6f6f3;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 0 auto 16px;
+}
+.upload-dropzone-icon i {
+    font-size: 32px;
+    color: #62625b;
+}
+.upload-dropzone h3 {
+    font-size: 16px;
+    font-weight: 600;
+    color: #211922;
+    margin-bottom: 4px;
+}
+.upload-dropzone p {
+    font-size: 12px;
+    color: #62625b;
+    margin-bottom: 16px;
+}
+.upload-dropzone-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 20px;
+    background: #e5e5e0;
+    color: #000000;
+    border: none;
+    border-radius: 16px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+}
+.upload-dropzone-btn:hover {
+    background: #d8d8d3;
+}
+
+/* 文件列表 */
+.file-list-container {
+    margin-top: 16px;
+    max-height: 240px;
+    overflow-y: auto;
+}
+.file-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f6f6f3;
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
+.file-item-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+}
+.file-item-info {
+    flex: 1;
+    overflow: hidden;
+}
+.file-item-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #211922;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.file-item-size {
+    font-size: 12px;
+    color: #62625b;
+}
+.file-item-remove {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: transparent;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #91918c;
+}
+.file-item-remove:hover {
+    background: #e5e5e0;
+    color: #e60023;
+}
+
+/* 上传进度 */
+.upload-progress {
+    margin-top: 16px;
+}
+.upload-progress-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f6f6f3;
+    border-radius: 12px;
+    margin-bottom: 8px;
+}
+.upload-progress-item.success { background: rgba(16, 60, 37, 0.1); }
+.upload-progress-item.failed { background: rgba(158, 10, 10, 0.1); }
+.upload-progress-item.uploading { background: rgba(230, 0, 35, 0.05); }
+.upload-progress-icon {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+}
+.upload-progress-item.success .upload-progress-icon { background: rgba(16, 60, 37, 0.2); color: #103c25; }
+.upload-progress-item.failed .upload-progress-icon { background: rgba(158, 10, 10, 0.2); color: #9e0a0a; }
+.upload-progress-item.uploading .upload-progress-icon { background: rgba(230, 0, 35, 0.1); color: #e60023; }
+.upload-progress-info {
+    flex: 1;
+}
+.upload-progress-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: #211922;
+}
+.upload-progress-status {
+    font-size: 12px;
+    color: #62625b;
+}

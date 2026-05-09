@@ -1,0 +1,88 @@
+<!-- 文本库搜索筛选组件 -->
+<style>
+.texts-search {
+    display: flex;
+    gap: 16px;
+    margin-bottom: 24px;
+    align-items: center;
+}
+.texts-search-input {
+    flex: 1;
+    position: relative;
+}
+.texts-search-input i {
+    position: absolute;
+    left: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 20px;
+    color: #91918c;
+}
+.texts-search-input input {
+    width: 100%;
+    padding: 14px 16px 14px 48px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 14px;
+    color: #211922;
+    background: #ffffff;
+    transition: all 0.2s;
+    outline: none;
+}
+.texts-search-input input:focus {
+    border-color: #e60023;
+}
+.texts-search-input input::placeholder {
+    color: #91918c;
+}
+.texts-filter-buttons {
+    display: flex;
+    gap: 8px;
+}
+.texts-filter-btn {
+    padding: 12px 20px;
+    border: 2px solid #e5e5e0;
+    border-radius: 16px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #62625b;
+    background: #ffffff;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.texts-filter-btn:hover {
+    border-color: #91918c;
+    color: #211922;
+}
+.texts-filter-btn.active {
+    background: #e60023;
+    border-color: #e60023;
+    color: #ffffff;
+}
+
+@media (max-width: 768px) {
+    .texts-search {
+        flex-wrap: wrap;
+    }
+    .texts-search-input {
+        flex: 1 1 100%;
+    }
+    .texts-filter-buttons {
+        flex-wrap: wrap;
+    }
+}
+</style>
+<template id="texts-search-template">
+    <div class="texts-search">
+        <div class="texts-search-input">
+            <i class="ri-search-line"></i>
+            <input type="text" id="texts-search-input" placeholder="搜索文本..." value="{{keyword}}">
+        </div>
+        <div class="texts-filter-buttons">
+            <button class="texts-filter-btn {{if filter === 'all' || !filter}}active{{/if}}" data-filter="all">全部</button>
+            <button class="texts-filter-btn {{if filter === 'manual'}}active{{/if}}" data-filter="manual">手动</button>
+            <button class="texts-filter-btn {{if filter === 'ai'}}active{{/if}}" data-filter="ai">AI生成</button>
+            <button class="texts-filter-btn {{if filter === 'imported'}}active{{/if}}" data-filter="imported">导入</button>
+        </div>
+    </div>
+</template>
