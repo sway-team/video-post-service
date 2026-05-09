@@ -136,9 +136,8 @@
 |------|------|------|
 | `/task/report` | POST | 回传任务执行结果 |
 | `/video/sync` | POST | 同步平台视频数据 |
-| `/account/status` | POST | 上报账号登录状态 |
-| `/accounts/batch-status` | POST | 批量上报账号状态 |
-| `/tasks/pending` | GET | 获取待执行任务列表 |
+| `/account/sync` | POST | 上报账号登录状态 |
+| `/tasks/sync` | GET | 获取待执行任务列表 |
 
 ### 请求示例
 
@@ -175,11 +174,10 @@ Authorization: Bearer <token>
 
 #### 上报账号状态
 ```json
-POST /api/plugin/account/status
+POST /api/plugin/account/sync
 Authorization: Bearer <token>
 {
   "platform": "douyin",
-  "login_status": "logged_in",
   "account_name": "用户名",
   "account_id": "user_123"
 }
