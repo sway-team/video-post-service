@@ -4,6 +4,7 @@
 多媒体素材管理路由 - 支持视频、图片、音频
 """
 import os
+import glob
 import json
 from datetime import datetime
 from flask import Blueprint, request, current_app
@@ -99,7 +100,7 @@ def get_media_detail(media_id):
 
 @medias_bp.route('/<int:media_id>/file', methods=['GET'])
 def get_media_file(media_id):
-    """获取素材文件 - OSS文件直接重定向"""
+    """获取素材文件 - OSS文件直接重定向，本地文件回退读取"""
     user = get_current_user()
     if not user:
         return json_ret(13)
@@ -113,6 +114,14 @@ def get_media_file(media_id):
     if media.oss_url:
         from flask import redirect
         return redirect(media.oss_url)
+
+    # 本地回退：uploads/<user_id>/<media_type>/<media_id>.<ext>
+    from flask import send_file
+    from utils.oss import UPLOAD_FOLDER
+    pattern = os.path.join(UPLOAD_FOLDER, str(media.user_id), media.media_type, f'{media.id}.*')
+    matches = glob.glob(pattern)
+    if matches:
+        return send_file(matches[0], mimetype=media.get_mime_map(media.file_ext))
 
     return json_ret(1, '文件不存在')
 

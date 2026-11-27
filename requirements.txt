@@ -5,3 +5,6 @@ werkzeug
 python-dotenv
 PyJWT
 alibabacloud_oss_v2
+requests
+websocket-client
+Pillow

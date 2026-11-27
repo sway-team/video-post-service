@@ -49,6 +49,35 @@ vim .env
 - `UPLOAD_FOLDER`: 上传文件夹
 - `ALLOWED_EXTENSIONS`: 允许的文件扩展名
 - `MAX_CONTENT_LENGTH_MB`: 最大上传文件大小（MB）
+
+#### 统一生成服务配置
+统一入口 `/api/generate`，把「文案 / 图片 / 音频」三类生成能力收敛到同一套任务模型（`generation_tasks` 表）。
+
+- `COMFY_BASE_URL`: ComfyUI 地址，默认 `http://127.0.0.1:8188`
+- `COMFY_IMAGE_WORKFLOW`: 图片工作流（API 格式 JSON），默认 `workflows/flux_txt2img.json`
+- `COMFY_TIMEOUT`: 单个 ComfyUI 任务超时（秒），默认 900
+- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`: 文案生成所用 OpenAI 兼容接口，默认指向本地 Ollama
+- `TTS_BASE_URL` / `TTS_API_KEY` / `TTS_MODEL` / `TTS_VOICE`: 音频生成所用 OpenAI 兼容 TTS 接口，留空则音频生成不可用
+
+> 生成文件存储：OSS 可用时上传云端；未配置/上传失败时自动回退到本地 `uploads/<user_id>/<media_type>/` 目录，并通过 `/api/medias/:id/file` 读取，本地开箱即用无需 OSS 密钥。
+
+##### 接口一览
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/generate/config | 探测三类能力的可用状态 |
+| POST | /api/generate/text | 文案生成（同步，可写入文本素材库） |
+| POST | /api/generate/image | 图片生成（异步任务） |
+| POST | /api/generate/audio | 文本转语音（同步，落素材库） |
+| GET | /api/generate/tasks | 生成任务列表 |
+| GET | /api/generate/tasks/:id | 任务详情（含进度） |
+| POST | /api/generate/tasks/:id/retry | 重试失败的图片任务 |
+| DELETE | /api/generate/tasks/:id | 删除任务记录 |
+
+##### 更换图片模型 / 工作流
+
+在 ComfyUI 中搭好工作流后「导出 → Save (API Format)」保存为 JSON，放到 `workflows/` 下，再把 `COMFY_IMAGE_WORKFLOW` 指过去即可。服务会自动注入这些参数：`prompt`、`negative_prompt`、`width`、`height`、`batch_size`、`seed`、`steps`、`cfg`、`guidance`、`filename_prefix` 以及 `unet_name`、`vae_name`。
+
 ## 部署配置
 
 ### 1. 使用部署脚本

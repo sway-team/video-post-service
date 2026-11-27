@@ -531,6 +531,61 @@ class AudioGenerationTask(db.Model):
         return texts.get(self.status, self.status)
 
 
+class GenerationTask(db.Model):
+    """统一生成任务表 - 文案/图片/音频/视频"""
+    __tablename__ = 'generation_tasks'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False)
+
+    # 任务类型：text/image/audio/video
+    task_type = db.Column(db.String(20), nullable=False, default='image')
+    # 生成提供方：comfyui/llm/tts
+    provider = db.Column(db.String(20))
+    title = db.Column(db.String(200))
+
+    # 任务状态
+    status = db.Column(db.String(20), default='pending')   # pending/processing/completed/failed
+    progress = db.Column(db.Integer, default=0)            # 进度百分比
+    error_message = db.Column(db.Text)
+
+    # 请求参数与生成结果
+    params = db.Column(db.Text)      # JSON
+    result = db.Column(db.Text)      # JSON
+
+    # 输出
+    output_media_id = db.Column(db.Integer, db.ForeignKey('medias.id'))
+    output_url = db.Column(db.String(1000))
+    external_id = db.Column(db.String(100))   # ComfyUI prompt_id 等外部任务标识
+
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    completed_at = db.Column(db.DateTime)
+
+    def to_dict(self):
+        import json
+        data = to_dict_from_db(self)
+        data.update({
+            'task_type_name': self.get_task_type_name(),
+            'status_text': self.get_status_text(),
+            'params': json.loads(self.params) if self.params else {},
+            'result': json.loads(self.result) if self.result else {},
+        })
+        return data
+
+    def get_task_type_name(self):
+        names = {'text': '文案', 'image': '图片', 'audio': '音频', 'video': '视频'}
+        return names.get(self.task_type, self.task_type)
+
+    def get_status_text(self):
+        texts = {
+            'pending': '排队中',
+            'processing': '生成中',
+            'completed': '已完成',
+            'failed': '生成失败'
+        }
+        return texts.get(self.status, self.status)
+
+
 class DistributeTask(db.Model):
     """分发任务表"""
     __tablename__ = 'distribute_tasks'
