@@ -1,0 +1,81 @@
+<style>
+.u-panel { background: #fff; border-radius: 20px; padding: 20px; }
+.u-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.u-search {
+    flex: 1; min-width: 220px; height: 40px; padding: 0 14px;
+    border: 1px solid #e5e5e0; border-radius: 12px; font-size: 14px; outline: none;
+}
+.u-search:focus { border-color: #e60023; }
+.u-btn {
+    height: 40px; padding: 0 16px; border: none; border-radius: 12px;
+    background: #e60023; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.u-btn.ghost { background: #f6f6f3; color: #211922; }
+.u-btn.mini { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.u-row {
+    display: grid;
+    grid-template-columns: 1.4fr 1.1fr .8fr .8fr .9fr .8fr 1.6fr;
+    gap: 12px;
+    align-items: center;
+    padding: 12px 8px;
+    border-bottom: 1px solid #f6f6f3;
+    font-size: 14px;
+}
+.u-row.head { color: #62625b; font-weight: 600; font-size: 13px; }
+.u-tag { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 12px; }
+.u-tag.admin { background: rgba(43,72,212,.1); color: #2b48d4; }
+.u-tag.user { background: #f6f6f3; color: #62625b; }
+.u-tag.member { background: rgba(0,150,90,.12); color: #0a7a4d; }
+.u-tag.free { background: #f6f6f3; color: #91918c; }
+.u-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.u-empty { padding: 48px 0; text-align: center; color: #91918c; }
+.u-pager { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; align-items: center; color: #62625b; font-size: 13px; }
+</style>
+<template id="users-list-template">
+    <div class="u-panel">
+        <div class="u-toolbar">
+            <input class="u-search" id="users-search" placeholder="搜索手机号 / 昵称" />
+            <select class="u-search" id="users-role" style="flex:0 0 140px">
+                <option value="">全部角色</option>
+                <option value="admin">管理员</option>
+                <option value="user">普通用户</option>
+            </select>
+            <button class="u-btn" id="users-search-btn">查询</button>
+            <button class="u-btn ghost" id="users-refresh-btn">刷新</button>
+        </div>
+
+        {{if hasUsers}}
+            <div class="u-row head">
+                <span>用户</span><span>手机号</span><span>角色</span><span>会员</span>
+                <span>token 余额</span><span>已消耗</span><span>操作</span>
+            </div>
+            {{each users}}
+                <div class="u-row" data-id="{{$value.id}}">
+                    <span>{{$value.display_name}}</span>
+                    <span>{{$value.phone}}</span>
+                    <span><span class="u-tag {{$value.role_class}}">{{$value.role_text}}</span></span>
+                    <span><span class="u-tag {{$value.member_class}}">{{$value.member_text}}</span></span>
+                    <span><b>{{$value.balance_text}}</b></span>
+                    <span>{{$value.used_text}}</span>
+                    <span class="u-actions">
+                        <button class="u-btn mini" onclick="usersPage.openTokens({{$value.id}}, {{$value.balance_text}}, '{{$value.phone}}')">调额度</button>
+                        <button class="u-btn mini ghost" onclick="usersPage.openMembership({{$value.id}}, '{{$value.phone}}')">开会员</button>
+                        {{if $value.is_admin}}
+                            <button class="u-btn mini ghost" onclick="usersPage.setRole({{$value.id}}, 'user')">降为用户</button>
+                        {{else}}
+                            <button class="u-btn mini ghost" onclick="usersPage.setRole({{$value.id}}, 'admin')">升为管理员</button>
+                        {{/if}}
+                    </span>
+                </div>
+            {{/each}}
+            <div class="u-pager">
+                <span>共 {{total}} 个用户</span>
+                <button class="u-btn mini ghost" id="users-prev">上一页</button>
+                <span>{{page}} / {{pages}}</span>
+                <button class="u-btn mini ghost" id="users-next">下一页</button>
+            </div>
+        {{else}}
+            <div class="u-empty">暂无用户</div>
+        {{/if}}
+    </div>
+</template>

@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>注册 - 视频分发工具</title>
+    <link href="/static/css/appmanager-dialog.css" rel="stylesheet">
     <link href="/static/fonts/remixicon.css" rel="stylesheet">
     <style>
         * { 
@@ -514,34 +515,17 @@
             showLoading();
 
             try {
-                // 先验证验证码
-                const smsRes = await fetch(`${API_BASE}/auth/login/sms`, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone, code })
-                });
-                const smsData = await smsRes.json();
-
-                if (smsData.code !== 0) {
-                    showError(smsData.msg || '验证码错误');
-                    hideLoading();
-                    return;
-                }
-
-                // 验证码通过后注册
+                // 注册接口自带验证码校验，一步完成
                 const regRes = await fetch(`${API_BASE}/auth/register`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ phone, password, nickname: `用户${phone.slice(-4)}` })
+                    body: JSON.stringify({ phone, password, code, nickname: `用户${phone.slice(-4)}` })
                 });
                 const regData = await regRes.json();
 
                 if (regData.code === 0) {
-                    // 保存 token
-                    localStorage.setItem('token', regData.data.token);
-                    localStorage.setItem('user', JSON.stringify(regData.data.user));
-                    
-                    // 跳转到首页
+                    // token 必须写 userToken（AppManager 读的是这个 key）
+                    localStorage.setItem('userToken', regData.data.token);
                     window.location.href = '/app/dashboard';
                 } else {
                     showError(regData.msg || '注册失败');

@@ -47,9 +47,7 @@ $(function() {
 
         // 关闭模态框
         $(document).on('click', '#btn-close-modal', closeTaskModal);
-        $(document).on('click', '#task-modal', function(e) {
-            if (e.target === this) closeTaskModal();
-        });
+        AppManager.bindOverlayClose('#task-modal', closeTaskModal);
 
         // 表单提交
         $(document).on('submit', '#task-form', handleTaskSubmit);
@@ -110,7 +108,7 @@ $(function() {
 
         const mediaId = document.getElementById('task-media').value;
         if (!mediaId) {
-            alert('请选择视频');
+            window.app.ui.error('请选择视频');
             return;
         }
 
@@ -129,12 +127,12 @@ $(function() {
                 tags: tags
             });
 
-            alert('任务创建成功！');
+            window.app.ui.success('任务创建成功！');
             closeTaskModal();
             loadTasks();
         } catch (error) {
             console.error('创建任务失败:', error);
-            alert('创建任务失败: ' + error.message);
+            window.app.ui.error('创建任务失败: ' + error.message);
         }
     }
 
@@ -185,13 +183,14 @@ $(function() {
 
     // 删除任务
     async function deleteTask(id) {
-        if (!confirm('确定要删除这个任务吗？')) return;
+        const ok = await AppManager.confirm({ title: '删除任务', content: '确定要删除这个任务吗？' });
+        if (!ok) return;
         try {
             await window.app.delete('/' + id);
             loadTasks();
         } catch (error) {
             console.error('删除任务失败:', error);
-            alert('删除任务失败: ' + error.message);
+            window.app.ui.error('删除任务失败: ' + error.message);
         }
     }
 

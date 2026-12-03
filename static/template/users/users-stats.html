@@ -1,0 +1,29 @@
+<style>
+.u-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+.u-stat {
+    background: #fff;
+    border-radius: 18px;
+    padding: 18px 20px;
+}
+.u-stat h3 { font-size: 24px; font-weight: 700; }
+.u-stat p { font-size: 13px; color: #62625b; margin-top: 4px; }
+</style>
+<template id="users-stats-template">
+    <div class="u-stats-grid">
+        {{if s}}
+            <div class="u-stat"><h3>{{s.users}}</h3><p>注册用户</p></div>
+            <div class="u-stat"><h3>{{s.members}}</h3><p>付费会员</p></div>
+            <div class="u-stat"><h3>{{s.consumed}}</h3><p>累计消耗 token</p></div>
+            <div class="u-stat"><h3>{{s.balance}}</h3><p>用户余额合计</p></div>
+            <div class="u-stat"><h3>¥{{s.revenue}}</h3><p>会员收入</p></div>
+            <div class="u-stat"><h3>{{s.content}}</h3><p>素材 / 文本</p></div>
+        {{else}}
+            <div class="u-stat"><h3>-</h3><p>加载中...</p></div>
+        {{/if}}
+    </div>
+</template>

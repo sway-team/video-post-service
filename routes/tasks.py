@@ -10,7 +10,7 @@ from flask import Blueprint, request
 from services import json_ret
 
 from models import db, DistributeTask, Video, TaskLog
-from routes.auth import get_current_user
+from routes.auth import require_login, get_current_user
 
 tasks_bp = Blueprint('tasks', __name__)
 
@@ -49,11 +49,10 @@ def list_tasks():
 
 
 @tasks_bp.route('/<int:task_id>', methods=['GET'])
+@require_login
 def get_task(task_id):
     """获取任务详情"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     
@@ -64,6 +63,7 @@ def get_task(task_id):
 
 
 @tasks_bp.route('', methods=['POST'])
+@require_login
 def create_task():
     """
     创建分发任务
@@ -77,9 +77,7 @@ def create_task():
         "scheduled_time": "2024-01-01T12:00:00"  # 可选，定时发布时间
     }
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json()
     
@@ -118,11 +116,10 @@ def create_task():
 
 
 @tasks_bp.route('/<int:task_id>', methods=['PUT'])
+@require_login
 def update_task(task_id):
     """更新任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     
@@ -147,11 +144,10 @@ def update_task(task_id):
 
 
 @tasks_bp.route('/<int:task_id>', methods=['DELETE'])
+@require_login
 def delete_task(task_id):
     """删除/取消任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     
@@ -171,11 +167,10 @@ def delete_task(task_id):
 
 
 @tasks_bp.route('/<int:task_id>/retry', methods=['POST'])
+@require_login
 def retry_task(task_id):
     """重试失败的任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     
@@ -199,11 +194,10 @@ def retry_task(task_id):
 
 
 @tasks_bp.route('/<int:task_id>/logs', methods=['GET'])
+@require_login
 def get_task_logs(task_id):
     """获取任务日志"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     
@@ -216,11 +210,10 @@ def get_task_logs(task_id):
 
 
 @tasks_bp.route('/stats', methods=['GET'])
+@require_login
 def get_task_stats():
     """获取任务统计"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     total = DistributeTask.query.filter_by(user_id=user.id).count()
     pending = DistributeTask.query.filter_by(user_id=user.id, status='pending').count()

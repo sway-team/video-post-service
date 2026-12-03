@@ -9,7 +9,7 @@ from flask import Blueprint, request
 from services import json_ret
 
 from models import db, Script, ScriptCharacter, TextMedia, VoiceProfile, AudioGenerationTask, Media
-from routes.auth import get_current_user
+from routes.auth import require_login, get_current_user
 from services.script_generator import ScriptGenerator
 from services.voice_profiles import init_voice_profiles
 
@@ -19,11 +19,10 @@ scripts_bp = Blueprint('scripts', __name__)
 # ==================== 剧本管理 ====================
 
 @scripts_bp.route('', methods=['GET'])
+@require_login
 def list_scripts():
     """获取剧本列表"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
@@ -54,11 +53,10 @@ def list_scripts():
 
 
 @scripts_bp.route('/<int:script_id>', methods=['GET'])
+@require_login
 def get_script(script_id):
     """获取剧本详情"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -68,11 +66,10 @@ def get_script(script_id):
 
 
 @scripts_bp.route('/create', methods=['POST'])
+@require_login
 def create_script():
     """创建空白剧本"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json() or {}
     
@@ -102,11 +99,10 @@ def create_script():
 
 
 @scripts_bp.route('/generate', methods=['POST'])
+@require_login
 def generate_script():
     """从文本生成剧本"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json()
     
@@ -130,7 +126,14 @@ def generate_script():
         if not text_content:
             return json_ret(3, '请提供文本内容')
     
-    # 调用LLM生成剧本
+    # 调用LLM生成剧本（先扣 token）
+    from services import quota
+    amount = quota.price('script')
+    try:
+        quota.consume(user, amount, '剧本生成', 'script')
+    except quota.InsufficientBalance as exc:
+        return json_ret(18, '本次需要 %d token，当前余额 %d' % (exc.need, exc.balance))
+
     generator = ScriptGenerator()
     result = generator.generate_script(
         text=text_content,
@@ -140,6 +143,7 @@ def generate_script():
     )
     
     if not result['success']:
+        quota.refund(user, amount, '剧本生成失败退款', 'script')
         return json_ret(1, f"生成失败: {result.get('error')}")
     
     # 保存剧本
@@ -172,11 +176,10 @@ def generate_script():
 
 
 @scripts_bp.route('/<int:script_id>', methods=['PUT'])
+@require_login
 def update_script(script_id):
     """更新剧本"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -197,11 +200,10 @@ def update_script(script_id):
 
 
 @scripts_bp.route('/<int:script_id>', methods=['DELETE'])
+@require_login
 def delete_script(script_id):
     """删除剧本"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -214,11 +216,10 @@ def delete_script(script_id):
 
 
 @scripts_bp.route('/<int:script_id>/regenerate', methods=['POST'])
+@require_login
 def regenerate_script(script_id):
     """重新生成剧本"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -226,7 +227,14 @@ def regenerate_script(script_id):
     
     data = request.get_json()
     feedback = data.get('feedback')
-    
+
+    from services import quota
+    amount = quota.price('script')
+    try:
+        quota.consume(user, amount, '剧本重新生成', 'script', script_id)
+    except quota.InsufficientBalance as exc:
+        return json_ret(18, '本次需要 %d token，当前余额 %d' % (exc.need, exc.balance))
+
     generator = ScriptGenerator()
     
     if feedback:
@@ -243,6 +251,7 @@ def regenerate_script(script_id):
         )
     
     if not result['success']:
+        quota.refund(user, amount, '剧本重新生成失败退款', 'script', script_id)
         return json_ret(1, f"生成失败: {result.get('error')}")
     
     script.script_content = json.dumps(result['script'], ensure_ascii=False)
@@ -272,11 +281,10 @@ def regenerate_script(script_id):
 # ==================== 角色管理 ====================
 
 @scripts_bp.route('/<int:script_id>/characters', methods=['GET'])
+@require_login
 def list_characters(script_id):
     """获取剧本角色列表"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -288,11 +296,10 @@ def list_characters(script_id):
 
 
 @scripts_bp.route('/<int:script_id>/characters', methods=['POST'])
+@require_login
 def create_character(script_id):
     """创建新角色"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -326,11 +333,10 @@ def create_character(script_id):
 
 
 @scripts_bp.route('/<int:script_id>/characters/<int:char_id>', methods=['PUT'])
+@require_login
 def update_character(script_id, char_id):
     """更新角色配置"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     character = ScriptCharacter.query.join(Script).filter(
         ScriptCharacter.id == char_id,
@@ -378,11 +384,10 @@ def update_character(script_id, char_id):
 
 
 @scripts_bp.route('/<int:script_id>/characters/<int:char_id>', methods=['DELETE'])
+@require_login
 def delete_character(script_id, char_id):
     """删除角色"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     character = ScriptCharacter.query.join(Script).filter(
         ScriptCharacter.id == char_id,
@@ -406,11 +411,10 @@ def delete_character(script_id, char_id):
 # ==================== 音色库 ====================
 
 @scripts_bp.route('/voices', methods=['GET'])
+@require_login
 def list_voices():
     """获取音色库列表"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     gender = request.args.get('gender')
     category = request.args.get('category')
@@ -431,11 +435,10 @@ def list_voices():
 
 
 @scripts_bp.route('/voices/<voice_id>', methods=['GET'])
+@require_login
 def get_voice(voice_id):
     """获取音色详情"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     voice = VoiceProfile.query.filter_by(voice_id=voice_id, is_active=True).first()
     if not voice:
@@ -445,11 +448,10 @@ def get_voice(voice_id):
 
 
 @scripts_bp.route('/voices/init', methods=['POST'])
+@require_login
 def init_voices():
     """初始化音色库（管理员功能）"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     init_voice_profiles()
     
@@ -457,11 +459,10 @@ def init_voices():
 
 
 @scripts_bp.route('/voices/<voice_id>/preview', methods=['POST'])
+@require_login
 def preview_voice(voice_id):
     """试听音色 - 生成一段测试音频"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     voice = VoiceProfile.query.filter_by(voice_id=voice_id, is_active=True).first()
     if not voice:
@@ -497,11 +498,10 @@ def preview_voice(voice_id):
 # ==================== 音频生成任务 ====================
 
 @scripts_bp.route('/<int:script_id>/generate-audio', methods=['POST'])
+@require_login
 def generate_audio(script_id):
     """生成音频（简化版API）"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     script = Script.query.filter_by(id=script_id, user_id=user.id).first()
     if not script:
@@ -640,11 +640,10 @@ def _process_audio_generation(task_id):
 
 
 @scripts_bp.route('/audio-tasks', methods=['GET'])
+@require_login
 def list_audio_tasks():
     """获取音频任务列表"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     status = request.args.get('status')
     
@@ -659,11 +658,10 @@ def list_audio_tasks():
 
 
 @scripts_bp.route('/audio-tasks/<int:task_id>', methods=['GET'])
+@require_login
 def get_audio_task(task_id):
     """获取任务详情"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = AudioGenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:
@@ -673,11 +671,10 @@ def get_audio_task(task_id):
 
 
 @scripts_bp.route('/audio-tasks/<int:task_id>', methods=['DELETE'])
+@require_login
 def delete_audio_task(task_id):
     """删除任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = AudioGenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:
@@ -690,11 +687,10 @@ def delete_audio_task(task_id):
 
 
 @scripts_bp.route('/audio-tasks/<int:task_id>/process', methods=['POST'])
+@require_login
 def process_audio_task(task_id):
     """触发处理待处理或重试失败的任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = AudioGenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:

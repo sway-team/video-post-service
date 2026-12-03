@@ -12,8 +12,11 @@ __pycache__/
 *.egg-info/
 .env
 *.db
+*.db.bak*
 .app.pid
 uploads/
+instance/
+static/backup/
 
 # JS/TS bundlers & build outputs
 .next

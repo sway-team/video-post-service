@@ -73,26 +73,32 @@ oss_uploader.init_app(app)
 # 导入路由
 from routes.auth import auth_bp
 from routes.appdata import appdata_bp
-from routes.medias import medias_bp
-from routes.text_medias import text_medias_bp
+from routes.medias import medias_bp, media_folders_bp
+from routes.text_medias import text_medias_bp, text_media_folders_bp
 from routes.tasks import tasks_bp
 from routes.stats import stats_bp
 from routes.plugin import plugin_bp
 from routes.scripts import scripts_bp
 from routes.database import database_bp
 from routes.generate import generate_bp
+from routes.admin import admin_bp
+from routes.models import models_bp
 
 # 注册蓝图
 app.register_blueprint(auth_bp, url_prefix='/api/auth')
 app.register_blueprint(appdata_bp, url_prefix='/api/appdata')
 app.register_blueprint(medias_bp, url_prefix='/api/medias')
+app.register_blueprint(media_folders_bp)
 app.register_blueprint(text_medias_bp, url_prefix='/api/text-medias')
+app.register_blueprint(text_media_folders_bp)
 app.register_blueprint(tasks_bp, url_prefix='/api/tasks')
 app.register_blueprint(stats_bp, url_prefix='/api/stats')
 app.register_blueprint(plugin_bp, url_prefix='/api/plugin')
 app.register_blueprint(scripts_bp, url_prefix='/api/scripts')
 app.register_blueprint(database_bp, url_prefix='/api/database')
 app.register_blueprint(generate_bp, url_prefix='/api/generate')
+app.register_blueprint(admin_bp, url_prefix='/api/admin')
+app.register_blueprint(models_bp, url_prefix='/api/models')
 
 
 @app.route('/api/health')
@@ -168,6 +174,9 @@ def favicon():
 # 初始化数据库
 with app.app_context():
     db.create_all()
+    # 给老表补齐模型里新增的列（幂等）
+    from utils.schema import ensure_schema
+    ensure_schema(app)
     print("数据库初始化完成")
 
 

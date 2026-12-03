@@ -20,14 +20,49 @@ from datetime import datetime
 
 from flask import Blueprint, request
 
-from models import db, GenerationTask, Media, TextMedia
-from routes.auth import get_current_user
+from models import db, GenerationTask, Media, TextMedia, ModelConfig
+from routes.auth import require_login, get_current_user
 from services import json_ret
+from services import quota
 from services.comfy_client import ComfyUIClient, ComfyUIError
 from services.text_generator import TextGenerator
 from services.audio_generator import AudioGenerator
 
 generate_bp = Blueprint('generate', __name__)
+
+
+def _charge(user, kind, units=1, reason='', ref_type=None, ref_id=None):
+    """按能力类型扣 token。返回 (amount, error_response)，二者只有一个非 None。"""
+    amount = quota.price(kind, units)
+    try:
+        quota.consume(user, amount, reason or ('%s 生成' % kind), ref_type or kind, ref_id)
+    except quota.InsufficientBalance as exc:
+        return None, json_ret(18, '本次需要 %d token，当前余额 %d' % (exc.need, exc.balance))
+    return amount, None
+
+
+def _refund_generation(task, kind, units=1, reason='生成失败，已退回 token'):
+    """异步任务失败时把预扣的额度退回去"""
+    from models import User
+    user = db.session.get(User, task.user_id)
+    if user:
+        quota.refund(user, quota.price(kind, units), reason, kind, task.id)
+
+
+def _resolve_model(user, data, category):
+    """取用户指定的模型配置；不传 model_id 时返回 (None, None)，沿用环境变量默认"""
+    from models import ModelConfig
+    model_id = data.get('model_id')
+    if not model_id:
+        return None, None
+    cfg = ModelConfig.query.filter_by(
+        id=model_id, user_id=user.id, category=category).first()
+    if not cfg:
+        return None, json_ret(19, '模型配置不存在，或分类与当前生成类型不匹配')
+    if not cfg.enabled:
+        return None, json_ret(1, '该模型已停用，请到设置页启用')
+    return cfg, None
+
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -143,11 +178,10 @@ def _progress_callback(task_id: int):
 # ==================== 能力探测 ====================
 
 @generate_bp.route('/config', methods=['GET'])
+@require_login
 def get_config():
-    """返回各生成能力的可用状态"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    """返回各生成能力的可用状态，以及用户已配置的模型"""
+    user = request.current_user
 
     comfy = ComfyUIClient()
     text_llm = TextGenerator()
@@ -155,6 +189,15 @@ def get_config():
 
     workflow_path = _image_workflow_path()
     comfy_ok = comfy.is_available()
+
+    models = {}
+    for category in ('text', 'image', 'audio', 'video'):
+        models[category] = [
+            {'id': m.id, 'name': m.name, 'provider': m.provider, 'model_name': m.model_name,
+             'is_default': m.is_default}
+            for m in ModelConfig.query.filter_by(user_id=user.id, category=category, enabled=True)
+            .order_by(ModelConfig.is_default.desc(), ModelConfig.sort_order, ModelConfig.id).all()
+        ]
 
     return json_ret(0, '获取成功', data={
         'text': {
@@ -181,30 +224,46 @@ def get_config():
             'available': False,
             'message': '视频生成暂未接入',
         },
+        'models': models,
     })
 
 
 # ==================== 文案生成 ====================
 
 @generate_bp.route('/text', methods=['POST'])
+@require_login
 def generate_text():
     """生成文案并保存到文本素材库"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     data = request.get_json() or {}
     topic = (data.get('topic') or data.get('prompt') or '').strip()
     if not topic:
         return json_ret(3, '请提供主题或原始素材')
 
-    variants = max(1, min(int(data.get('variants', 3)), 10))
+    variants = max(1, min(int(data.get('variants', 1)), 10))
+    try:
+        word_limit = int(data.get('word_limit', 300))
+    except (TypeError, ValueError):
+        word_limit = 300
+    word_limit = max(1, word_limit)  # 只是提示词里的目标篇幅，不做上限限制
     style = data.get('style', 'grass')
     platform = data.get('platform', '通用')
     extra = data.get('extra')
     save_to_library = data.get('save', True)
 
-    generator = TextGenerator()
+    cfg, err = _resolve_model(user, data, 'text')
+    if err:
+        return err
+
+    amount, err = _charge(user, 'text', variants, '文案生成（%d 篇）' % variants)
+    if err:
+        return err
+
+    if cfg:
+        generator = TextGenerator(base_url=cfg.base_url, api_key=cfg.api_key, model=cfg.model_name)
+    else:
+        generator = TextGenerator()
     result = generator.generate_copy(
         topic=topic,
         style=style,
@@ -212,13 +271,25 @@ def generate_text():
         variants=variants,
         extra=extra,
         temperature=float(data.get('temperature', 0.8)),
-        word_limit=int(data.get('word_limit', 300))
+        word_limit=word_limit
     )
 
     if not result['success']:
+        quota.refund(user, amount, '文案生成失败退款', 'text')
         return json_ret(1, f"生成失败: {result.get('error')}")
 
     medias = []
+    ai_reasoning = result.get('reasoning') or ''
+    ai_prompt = topic if not extra else f'{topic}\n额外要求：{extra}'
+    ai_meta = json.dumps({
+        'topic': topic,
+        'extra': extra,
+        'style': style,
+        'platform': platform,
+        'word_limit': word_limit,
+        'model_id': data.get('model_id'),
+        'model_name': result.get('model'),
+    }, ensure_ascii=False)
     if save_to_library:
         for item in result['items']:
             text_media = TextMedia(
@@ -229,7 +300,10 @@ def generate_text():
                 tags=json.dumps(item['tags'], ensure_ascii=False),
                 word_count=len(item['content']),
                 status='draft',
-                source_type='ai'
+                source_type='ai',
+                ai_prompt=ai_prompt,
+                ai_reasoning=ai_reasoning,
+                ai_meta=ai_meta,
             )
             db.session.add(text_media)
             medias.append(text_media)
@@ -238,6 +312,9 @@ def generate_text():
     return json_ret(0, '生成成功', data={
         'items': result['items'],
         'model': result.get('model'),
+        'ai_prompt': ai_prompt,
+        'ai_reasoning': ai_reasoning,
+        'ai_meta': json.loads(ai_meta),
         'medias': [m.to_dict() for m in medias]
     })
 
@@ -245,22 +322,27 @@ def generate_text():
 # ==================== 图片生成 ====================
 
 @generate_bp.route('/image', methods=['POST'])
+@require_login
 def generate_image():
     """创建图片生成任务（异步执行）"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     data = request.get_json() or {}
     prompt = (data.get('prompt') or '').strip()
     if not prompt:
         return json_ret(3, '请提供提示词')
 
-    client = ComfyUIClient()
+    cfg, err = _resolve_model(user, data, 'image')
+    if err:
+        return err
+
+    client = ComfyUIClient(base_url=cfg.base_url if cfg else None, timeout=None)
     if not client.is_available():
         return json_ret(1, f'ComfyUI 不可用，请检查 {client.base_url}')
 
     workflow_path = _image_workflow_path()
+    if cfg:
+        workflow_path = (cfg.extra_dict().get('workflow') or workflow_path)
     if not os.path.isfile(_resolve_path(workflow_path)):
         return json_ret(1, f'工作流文件不存在: {workflow_path}')
 
@@ -277,6 +359,7 @@ def generate_image():
         'filename_prefix': f'videopost/{user.id}',
         'unet_name': data.get('unet_name'),
         'vae_name': data.get('vae_name'),
+        'comfy_base_url': client.base_url,
     }
 
     task = GenerationTask(
@@ -288,6 +371,12 @@ def generate_image():
         progress=0,
         params=json.dumps(params, ensure_ascii=False)
     )
+
+    # 扣费放在建任务之前：余额不足直接拒绝，不会留下空任务
+    amount, err = _charge(user, 'image', params['batch_size'], '图片生成（%d 张）' % params['batch_size'])
+    if err:
+        return err
+
     db.session.add(task)
     db.session.commit()
 
@@ -314,9 +403,11 @@ def _run_comfy_task(task_id: int, workflow_path: str):
         task.progress = 0
         db.session.commit()
 
+        units = 1
         try:
             params = json.loads(task.params) if task.params else {}
-            client = ComfyUIClient()
+            units = max(1, int(params.get('batch_size', 1)))
+            client = ComfyUIClient(base_url=params.get('comfy_base_url'))
             template = client.load_workflow(workflow_path)
             workflow = client.build_workflow(template, params)
 
@@ -352,22 +443,23 @@ def _run_comfy_task(task_id: int, workflow_path: str):
             task.status = 'failed'
             task.error_message = str(e)
             db.session.commit()
+            _refund_generation(task, 'image', units)
         except Exception as e:
             import traceback
             traceback.print_exc()
             task.status = 'failed'
             task.error_message = f'{type(e).__name__}: {e}'
             db.session.commit()
+            _refund_generation(task, 'image', units)
 
 
 # ==================== 音频生成 ====================
 
 @generate_bp.route('/audio', methods=['POST'])
+@require_login
 def generate_audio():
     """文本转语音并保存到素材库"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     data = request.get_json() or {}
     text = (data.get('text') or '').strip()
@@ -382,9 +474,24 @@ def generate_audio():
         'speed': data.get('speed', 1.0),
     }
 
-    generator = AudioGenerator()
+    cfg, err = _resolve_model(user, data, 'audio')
+    if err:
+        return err
+
+    if cfg:
+        generator = AudioGenerator(
+            base_url=cfg.base_url, api_key=cfg.api_key,
+            model=cfg.model_name, voice=(cfg.extra_dict().get('voice') or None))
+    else:
+        generator = AudioGenerator()
     if not generator.configured:
-        return json_ret(1, '音频生成未配置，请设置 TTS_BASE_URL 指向本地 TTS 服务')
+        return json_ret(1, '音频生成未配置，请到设置页添加音频模型，或设置 TTS_BASE_URL')
+
+    # 音频按每 100 字计价
+    units = max(1, (len(text) + 99) // 100)
+    amount, err = _charge(user, 'audio', units, '音频合成（%d 字）' % len(text))
+    if err:
+        return err
 
     result = generator.synthesize(
         text=text,
@@ -408,6 +515,7 @@ def generate_audio():
         task.status = 'failed'
         task.error_message = result.get('error')
         db.session.commit()
+        quota.refund(user, amount, '音频合成失败退款', 'audio', task.id)
         return json_ret(1, f"生成失败: {result.get('error')}")
 
     media = _store_media(
@@ -434,11 +542,10 @@ def generate_audio():
 # ==================== 任务管理 ====================
 
 @generate_bp.route('/tasks', methods=['GET'])
+@require_login
 def list_tasks():
     """生成任务列表"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     page = request.args.get('page', 1, type=int)
     per_page = request.args.get('per_page', 20, type=int)
@@ -463,11 +570,10 @@ def list_tasks():
 
 
 @generate_bp.route('/tasks/<int:task_id>', methods=['GET'])
+@require_login
 def get_task(task_id):
     """生成任务详情"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     task = GenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:
@@ -477,11 +583,10 @@ def get_task(task_id):
 
 
 @generate_bp.route('/tasks/<int:task_id>/retry', methods=['POST'])
+@require_login
 def retry_task(task_id):
     """重试失败的图片生成任务"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     task = GenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:
@@ -507,11 +612,10 @@ def retry_task(task_id):
 
 
 @generate_bp.route('/tasks/<int:task_id>', methods=['DELETE'])
+@require_login
 def delete_task(task_id):
     """删除生成任务记录"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
 
     task = GenerationTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:

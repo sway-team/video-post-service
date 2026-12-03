@@ -1,41 +1,42 @@
 """
 数据库管理 API
 """
+import os
+import shutil
+
 from flask import Blueprint, request, send_file
+from routes.auth import require_admin
 from services import json_ret
 from utils.database import get_database_info, execute_query, get_table_structure, backup_database
 
 database_bp = Blueprint('database', __name__, url_prefix='/api/database')
 
+# 备份文件放在 instance 下（不是 static），只能通过带 token 的接口下载
+BACKUP_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'instance', 'backup')
+
 
 @database_bp.route('/stats', methods=['GET'])
+@require_admin
 def get_stats():
     """获取数据库统计信息"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     info = get_database_info()
     return json_ret(0, '获取成功', info)
 
 
 @database_bp.route('/tables', methods=['GET'])
+@require_admin
 def get_tables():
     """获取所有表列表"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     info = get_database_info()
     return json_ret(0, '获取成功', info.get('tables', []))
 
 
 @database_bp.route('/tables/<table_name>/structure', methods=['GET'])
+@require_admin
 def get_structure(table_name):
     """获取表结构"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     columns = get_table_structure(table_name)
     if columns is None:
@@ -44,11 +45,9 @@ def get_structure(table_name):
 
 
 @database_bp.route('/query', methods=['POST'])
+@require_admin
 def run_query():
     """执行 SQL 查询"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     data = request.get_json()
     sql = data.get('sql', '').strip()
@@ -73,11 +72,9 @@ def run_query():
 
 
 @database_bp.route('/tables/<table_name>/truncate', methods=['POST'])
+@require_admin
 def truncate_table(table_name):
     """清空表数据"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     # 允许的通用表名模式（白名单）
     safe_tables = [
@@ -103,11 +100,9 @@ def truncate_table(table_name):
 
 
 @database_bp.route('/tables/<table_name>/drop', methods=['POST'])
+@require_admin
 def drop_table(table_name):
     """删除表"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     # 严格限制可删除的表（只允许临时测试表）
     forbidden_tables = [
@@ -131,11 +126,9 @@ def drop_table(table_name):
 
 
 @database_bp.route('/backup', methods=['POST'])
+@require_admin
 def backup():
     """导出数据库备份"""
-    user = __import__('routes.auth', fromlist=['get_current_user']).get_current_user()
-    if not user:
-        return json_ret(13)
     
     data = request.get_json() or {}
     filename = data.get('filename', '').strip()
@@ -144,12 +137,37 @@ def backup():
         # 生成备份文件
         filepath, backup_filename = backup_database(filename)
 
-        # 返回文件下载
-        return send_file(
-            filepath,
-            mimetype='application/sql',
-            as_attachment=True,
-            download_name=backup_filename
-        )
+        os.makedirs(BACKUP_DIR, exist_ok=True)
+        target_path = os.path.join(BACKUP_DIR, os.path.basename(backup_filename))
+        shutil.move(filepath, target_path)
+
+        # 下载链接带 token：<a download> 无法携带 Authorization 头
+        token = ''
+        auth_header = request.headers.get('Authorization', '')
+        if auth_header.startswith('Bearer '):
+            token = auth_header[7:]
+        else:
+            token = request.args.get('token', '')
+        url = f'/api/database/backup/download/{backup_filename}'
+        if token:
+            url += f'?token={token}'
+
+        return json_ret(0, '备份成功', {
+            'url': url,
+            'filename': backup_filename
+        })
     except Exception as e:
         return json_ret(1, f'备份失败: {str(e)}')
+
+
+@database_bp.route('/backup/download/<path:filename>', methods=['GET'])
+@require_admin
+def download_backup(filename):
+    """下载备份文件（管理员 + token 鉴权）"""
+    safe_name = os.path.basename(filename)
+    path = os.path.join(BACKUP_DIR, safe_name)
+    if not os.path.isfile(path):
+        return json_ret(19, '备份文件不存在')
+    return send_file(path, as_attachment=True, download_name=safe_name)
+
+

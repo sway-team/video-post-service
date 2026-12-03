@@ -123,7 +123,7 @@
         </a>
     </div>
     <div class="tasks-container" id="recent-tasks-container">
-        {{if data}}
+        {{if hasTasks}}
             {{each data}}
                 <div class="task-item" data-task-id="{{$value.id}}">
                     <div class="task-thumb">

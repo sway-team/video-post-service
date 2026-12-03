@@ -161,7 +161,7 @@
 </style>
 <template id="texts-list-template">
     <div id="texts-list-container">
-        {{if texts}}
+        {{if hasTexts}}
             <div class="texts-list">
                 {{each texts}}
                     <div class="text-card" data-id="{{$value.id}}">

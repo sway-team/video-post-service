@@ -10,6 +10,7 @@ $(function() {
     let currentFilter = 'all';
     let currentKeyword = '';
     let currentText = null;
+    let pendingAiMeta = null;   // 重新生成后待保存的生成参数
 
     // 平台配置
     const platformConfig = {
@@ -43,6 +44,68 @@ $(function() {
 
         // 加载数据
         loadTexts();
+        loadAiModels();
+    }
+
+    // ==================== AI 生成文案 ====================
+
+    function loadAiModels() {
+        window.app.get('/models/options', { category: 'text' }).then(function (res) {
+            if (!res || res.code !== 0) return;
+            var models = res.data || [];
+            var $select = $('#ai-text-model');
+            $select.find('option[data-model]').remove();
+            models.forEach(function (m) {
+                var label = m.name + (m.is_default ? '（默认）' : '');
+                $select.append($('<option data-model="1"></option>').attr('value', m.id).text(label));
+            });
+            // 选了默认模型就默认选中它
+            var def = models.filter(function (m) { return m.is_default; })[0];
+            if (def) $select.val(String(def.id));
+        }).catch(function () { /* 模型列表加载失败不阻塞页面 */ });
+    }
+
+    function showAiTextModal() {
+        $('#ai-text-topic').val('');
+        $('#ai-text-extra').val('');
+        $('#ai-text-word-limit').val('300');
+        $('#ai-text-modal').addClass('show');
+        loadAiModels();
+    }
+
+    function hideAiTextModal() {
+        $('#ai-text-modal').removeClass('show');
+    }
+
+    async function submitAiText() {
+        var topic = ($('#ai-text-topic').val() || '').trim();
+        if (!topic) { window.app.ui.error('请填写主题或原始素材'); return; }
+
+        var modelId = $('#ai-text-model').val();
+        var payload = {
+            topic: topic,
+            style: $('#ai-text-style').val(),
+            variants: 1,
+            word_limit: Math.max(50, parseInt($('#ai-text-word-limit').val() || '300', 10) || 300),
+            extra: ($('#ai-text-extra').val() || '').trim() || null,
+            save: true
+        };
+        if (modelId) payload.model_id = parseInt(modelId, 10);
+
+        var $btn = $('#btn-submit-ai-text').prop('disabled', true).text('生成中...');
+        try {
+            var res = await window.app.post('/generate/text', payload);
+            if (res.code !== 0) { window.app.ui.error(res.msg); return; }
+            hideAiTextModal();
+            var saved = res.data && res.data.medias ? res.data.medias.length : 0;
+            window.app.ui.success(saved ? '已生成文案并存入文本库' : '已生成文案');
+            currentPage = 1;
+            loadTexts();
+        } catch (e) {
+            window.app.ui.error('生成失败');
+        } finally {
+            $btn.prop('disabled', false).html('<i class="ri-sparkling-line"></i><span>开始生成</span>');
+        }
     }
 
     // 绑定事件
@@ -70,12 +133,19 @@ $(function() {
 
         // 关闭新建模态框
         $('#btn-close-create-modal, #btn-cancel-create').on('click', hideCreateModal);
-        $('#create-text-modal').on('click', function(e) {
-            if (e.target === this) hideCreateModal();
-        });
+        AppManager.bindOverlayClose('#create-text-modal', hideCreateModal);
 
         // 创建文本表单
         $('#create-text-form').on('submit', handleCreateText);
+
+        // 编辑框：重新生成 / 展开思考过程
+        $(document).on('click', '#btn-regen-text', regenerateText);
+        $(document).on('click', '#btn-toggle-reasoning', function() {
+            var $reasoning = $('#text-ai-reasoning');
+            var show = !$reasoning.is(':visible');
+            $reasoning.toggle(show);
+            $(this).find('span').text(show ? '收起' : '展开');
+        });
 
         // 查看文本卡片点击
         $(document).on('click', '.text-card', function() {
@@ -93,7 +163,7 @@ $(function() {
                     currentText = result.data?.text_media || result;
                     showEditModal();
                 } catch (error) {
-                    alert('获取文本详情失败: ' + error.message);
+                    window.app.ui.error('获取文本详情失败: ' + error.message);
                 }
             }
         });
@@ -102,19 +172,17 @@ $(function() {
         $(document).on('click', '#btn-edit-text', showEditModal);
 
         // 删除按钮
-        $(document).on('click', '.text-action-btn.delete', function(e) {
+        $(document).on('click', '.text-action-btn.delete', async function(e) {
             e.stopPropagation();
             const textId = $(this).data('id');
-            if (textId && confirm('确定要删除该文本吗？')) {
-                deleteText(textId);
-            }
+            if (!textId) return;
+            const ok = await AppManager.confirm({ title: '删除文本', content: '确定要删除该文本吗？' });
+            if (ok) deleteText(textId);
         });
 
         // 关闭查看模态框
         $('#btn-close-view-modal, #btn-close-view').on('click', hideViewModal);
-        $('#view-text-modal').on('click', function(e) {
-            if (e.target === this) hideViewModal();
-        });
+        AppManager.bindOverlayClose('#view-text-modal', hideViewModal);
 
         // 复制按钮
         $('#btn-copy').on('click', handleCopy);
@@ -125,6 +193,17 @@ $(function() {
             if (!isNaN(page)) {
                 goToPage(page);
             }
+        });
+
+        // AI 生成文案
+        $(document).on('click', '#btn-ai-text', showAiTextModal);
+        $(document).on('click', '#btn-close-ai-text, #btn-cancel-ai-text', hideAiTextModal);
+        $(document).on('click', '#btn-submit-ai-text', submitAiText);
+        AppManager.bindOverlayClose('#ai-text-modal', hideAiTextModal);
+        // 切换风格时给一个合适的默认字数（故事/科普要写长，口播类短）
+        $(document).on('change', '#ai-text-style', function() {
+            var suggest = { story: 600, knowledge: 400 };
+            $('#ai-text-word-limit').val(suggest[$(this).val()] || 300);
         });
     }
 
@@ -184,7 +263,8 @@ $(function() {
 
             // 刷新列表组件
             app.reloadById('texts-list', {
-                texts: formattedTexts
+                texts: formattedTexts,
+                hasTexts: formattedTexts.length > 0
             });
 
             // 刷新分页组件
@@ -200,7 +280,7 @@ $(function() {
 
         } catch (error) {
             console.error('加载文本列表失败:', error);
-            app.reloadById('texts-list', { texts: [] });
+            app.reloadById('texts-list', { texts: [], hasTexts: false });
             app.reloadById('texts-pagination', { pagination: null });
         }
     }
@@ -211,6 +291,70 @@ $(function() {
         loadTexts();
     }
 
+    function parseAiMeta(text) {
+        if (!text) return null;
+        if (typeof text === 'object') return text;
+        try { return JSON.parse(text); } catch (e) { return null; }
+    }
+
+    // 重新生成：按保存的生成参数再跑一次，结果填进表单，确认后保存
+    async function regenerateText() {
+        if (!currentText) return;
+        var prompt = ($('#text-ai-prompt').val() || '').trim();
+        var meta = parseAiMeta(currentText.ai_meta) || {};
+        var topic = prompt || meta.topic || currentText.title || '';
+        if (!topic) {
+            window.app.ui.error('请先填写生成提示词');
+            return;
+        }
+        var ok = await AppManager.confirm({
+            title: '重新生成',
+            content: '用当前提示词、原风格和字数重新调用模型，会消耗一次文案额度。生成结果只填入表单，确认后点保存才生效。'
+        });
+        if (!ok) return;
+
+        var payload = {
+            topic: topic,
+            style: meta.style || 'grass',
+            platform: meta.platform || '通用',
+            word_limit: meta.word_limit || currentText.word_count || 300,
+            extra: null,
+            variants: 1,
+            save: false
+        };
+        if (meta.model_id) payload.model_id = meta.model_id;
+
+        var $btn = $('#btn-regen-text').prop('disabled', true);
+        var $label = $btn.find('span').text('生成中...');
+        try {
+            var res = await window.app.post('/generate/text', payload);
+            if (res.code !== 0) { window.app.ui.error(res.msg); return; }
+            var item = (res.data.items || [])[0];
+            if (!item) { window.app.ui.error('生成结果为空'); return; }
+
+            $('#text-title').val(item.title || $('#text-title').val());
+            $('#text-content').val(item.content || '');
+            $('#text-tags').val((item.tags || []).join(', '));
+            $('#text-ai-prompt').val(res.data.ai_prompt || topic);
+            $('#text-ai-reasoning').val(res.data.ai_reasoning || '');
+            $('#btn-toggle-reasoning').toggle(!!res.data.ai_reasoning);
+            pendingAiMeta = res.data.ai_meta || null;
+
+            var m2 = pendingAiMeta || {};
+            var parts = [];
+            if (m2.style) parts.push('风格：' + (styleNames[m2.style] || m2.style));
+            if (m2.word_limit) parts.push('目标字数：' + m2.word_limit);
+            if (m2.model_name) parts.push('模型：' + m2.model_name);
+            $('#text-ai-info').text(parts.join(' · '));
+            window.app.ui.success('已重新生成，确认无误后点保存');
+        } catch (e) {
+            window.app.ui.error('重新生成失败');
+        } finally {
+            $btn.prop('disabled', false);
+            $label.text('重新生成');
+        }
+    }
+
     // 显示创建模态框
     function showCreateModal() {
         $('#modal-title').text('新建文本');
@@ -219,8 +363,19 @@ $(function() {
         $('#text-tags').val('');
         $('#text-source-type').val('manual');
         $('#text-content').val('');
+        $('#text-ai-section').hide();
+        $('#btn-regen-text').hide();
+        $('#text-ai-prompt').val('');
+        $('#text-ai-reasoning').val('').hide();
+        $('#text-ai-info').text('');
+        pendingAiMeta = null;
         $('#create-text-modal').addClass('show');
     }
+
+    var styleNames = {
+        grass: '种草推荐', knowledge: '知识科普', story: '故事叙述',
+        promotion: '促销带货', news: '资讯播报'
+    };
     
     // 显示编辑模态框
     function showEditModal() {
@@ -232,6 +387,29 @@ $(function() {
         $('#text-tags').val((currentText.tags || []).join(', '));
         $('#text-source-type').val(currentText.source_type || 'manual');
         $('#text-content').val(currentText.content || '');
+
+        // AI 来源才展示原文案、思考过程、重新生成
+        var isAi = currentText.source_type === 'ai';
+        pendingAiMeta = null;
+        $('#text-ai-section').toggle(isAi);
+        $('#btn-regen-text').toggle(isAi);
+        $('#text-ai-reasoning').val('').hide();
+        $('#btn-toggle-reasoning').toggle(false).find('span').text('展开');
+        if (isAi) {
+            var meta = parseAiMeta(currentText.ai_meta) || {};
+            $('#text-ai-prompt').val(currentText.ai_prompt || meta.topic || currentText.title || '');
+            var reasoning = currentText.ai_reasoning || '';
+            if (reasoning) {
+                $('#text-ai-reasoning').val(reasoning);
+                $('#btn-toggle-reasoning').show();
+            }
+            var parts = [];
+            if (meta.style) parts.push('风格：' + (styleNames[meta.style] || meta.style));
+            if (meta.word_limit) parts.push('目标字数：' + meta.word_limit);
+            if (meta.model_name) parts.push('模型：' + meta.model_name);
+            if (meta.topic) parts.push('主题：' + (meta.topic.length > 40 ? meta.topic.slice(0, 40) + '…' : meta.topic));
+            $('#text-ai-info').text(parts.length ? parts.join(' · ') : '这条记录没有保存生成参数，重新生成会以标题为主题');
+        }
         
         $('#view-text-modal').removeClass('show');
         $('#create-text-modal').addClass('show');
@@ -253,11 +431,11 @@ $(function() {
         const content = $('#text-content').val().trim();
 
         if (!title) {
-            alert('请输入标题');
+            window.app.ui.error('请输入标题');
             return;
         }
         if (!content) {
-            alert('请输入文本内容');
+            window.app.ui.error('请输入文本内容');
             return;
         }
 
@@ -271,6 +449,20 @@ $(function() {
                 tags: tagsArray,
                 source_type: sourceType
             };
+            // AI 记录同时保存提示词、思考过程与生成参数
+            if ($('#text-ai-section').is(':visible')) {
+                var prompt = ($('#text-ai-prompt').val() || '').trim();
+                data.ai_prompt = prompt || title;
+                data.ai_reasoning = $('#text-ai-reasoning').val() || '';
+                var meta = pendingAiMeta || parseAiMeta(currentText && currentText.ai_meta) || {};
+                if (prompt && prompt !== meta.topic) {
+                    // 提示词被改过：以新提示词为准，额外要求已经包含在文本里
+                    meta.topic = prompt;
+                    meta.extra = null;
+                }
+                data.ai_meta = JSON.stringify(meta);
+                pendingAiMeta = null;
+            }
             
             if (textId) {
                 // 编辑
@@ -285,7 +477,7 @@ $(function() {
             loadTexts();
         } catch (error) {
             console.error('保存文本失败:', error);
-            alert('保存文本失败: ' + error.message);
+            window.app.ui.error('保存文本失败: ' + error.message);
         }
     }
 
@@ -310,7 +502,7 @@ $(function() {
             $('#view-text-modal').addClass('show');
         } catch (error) {
             console.error('查看文本失败:', error);
-            alert('查看文本失败: ' + error.message);
+            window.app.ui.error('查看文本失败: ' + error.message);
         }
     }
 
@@ -326,10 +518,10 @@ $(function() {
 
         try {
             await navigator.clipboard.writeText(currentText.content);
-            alert('已复制到剪贴板');
+            window.app.ui.success('已复制到剪贴板');
         } catch (error) {
             console.error('复制失败:', error);
-            alert('复制失败');
+            window.app.ui.error('复制失败');
         }
     }
 
@@ -340,7 +532,7 @@ $(function() {
             loadTexts();
         } catch (error) {
             console.error('删除文本失败:', error);
-            alert('删除文本失败: ' + error.message);
+            window.app.ui.error('删除文本失败: ' + error.message);
         }
     }
 

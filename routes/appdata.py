@@ -15,7 +15,15 @@ pages = {
   'medias':{'name':'素材库'},
   'scripts':{'name':'剧本库'},
   'script-detail':{'name':'剧本详情'},
-  'texts':{'name':'文本库'}
+  'texts':{'name':'文本库'},
+  'settings':{'name':'模型设置','data':{
+      'hasModels':False
+  }},
+  'users':{'name':'用户与额度','data':{
+      # 首屏占位数据，页面脚本拉完 /admin/overview 后会 reloadById 覆盖
+      's':{'users':'-','members':'-','consumed':'-','balance':'-','revenue':'-','content':'-'},
+      'hasUsers':False
+  }}
 }
 
 @appdata_bp.route('/<string:page>', methods=['GET'])
@@ -47,7 +55,11 @@ def get_appdata(page):
     page_data = pageObj.get('data', {})
     pageName = pageObj.get('name', '视频分发工具')
 
-    page_data['page:info'] = {'user':user.to_dict()}
+    from services import quota
+    page_data['page:info'] = {
+        'user': user.to_dict(),
+        'quota': quota.summary(user),
+    }
     
     # 组装返回数据
     username = user.nickname

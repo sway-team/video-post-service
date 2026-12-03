@@ -2,26 +2,27 @@
 # -*- coding: utf-8 -*-
 """
 多媒体素材管理路由 - 支持视频、图片、音频
+
+- list / get / create / update / delete、文件夹 CRUD 走通用 CRUDBlueprint
+- 上传、文件读取、批量删除、移动、统计保留专用实现（涉及 OSS 与文件系统）
 """
-import os
 import glob
-import json
-from datetime import datetime
-from flask import Blueprint, request, current_app
-from werkzeug.utils import secure_filename
+import os
 
-from models import db, Media, MediaFolder, UploadSession
-from routes.auth import get_current_user
-from utils.oss import oss_uploader
+from flask import redirect, request, send_file
+
+from models import db, Media, MediaFolder
+from routes.auth import require_login
 from services import json_ret
-
-medias_bp = Blueprint('medias', __name__)
+from utils import dump_json_list
+from utils.crud import CRUDAbort, CRUDBlueprint
+from utils.oss import UPLOAD_FOLDER, oss_uploader
 
 # 多媒体类型配置（视频、图片、音频）
 MEDIA_CONFIGS = {
     'video': {
         'ext': {'mp4', 'mov', 'avi', 'mkv', 'flv', 'wmv', 'webm'},
-        'max_size': 500 * 1024 * 1024 # 500MB
+        'max_size': 500 * 1024 * 1024  # 500MB
     },
     'image': {
         'ext': {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'},
@@ -41,214 +42,95 @@ def get_media_type(ext):
             return media_type
     return None
 
-# ==================== 素材列表和详情 ====================
 
-@medias_bp.route('', methods=['GET'])
-def list_medias():
-    """获取素材列表"""
-    user = get_current_user()
-
-    if not user:
-        return json_ret(0, '获取成功', [])
-
-    p = request.args.get('p', 1, type=int)
-    size = request.args.get('size', 20, type=int)
-    media_type = request.args.get('media_type')
-    status = request.args.get('status')
-    keyword = request.args.get('keyword') or request.args.get('search')
-    folder_id = request.args.get('folder_id', type=int)
-
-    query = Media.query.filter_by(user_id=user.id)
-
-    if media_type:
-        query = query.filter_by(media_type=media_type)
-    if status:
-        query = query.filter_by(status=status)
-    if keyword:
-        query = query.filter(Media.title.contains(keyword))
-    if folder_id is not None:
-        query = query.filter_by(folder_id=folder_id)
-
-    query = query.order_by(Media.created_at.desc())
-    pagination = query.paginate(page=p, per_page=size, error_out=False)
-
-    medias = [media.to_dict() for media in pagination.items]
-
-    return json_ret(0, '获取成功',
-        data=medias,
-        p=p,
-        size=size,
-        total=pagination.total
-    )
+def _remove_oss_assets(media):
+    """删除素材在 OSS 上的原文件与封面"""
+    if not oss_uploader.enabled:
+        return
+    if media.oss_key:
+        oss_uploader.delete_file(media.oss_key)
+    if media.cover_url:
+        cover_key = media.cover_url.split('/')[-1]
+        oss_uploader.delete_file(f'covers/{cover_key}')
 
 
-@medias_bp.route('/<int:media_id>', methods=['GET'])
-def get_media_detail(media_id):
-    """获取素材详情"""
-    user = get_current_user()
 
-    if not user:
-        return json_ret(13)
 
-    media = Media.query.filter_by(id=media_id, user_id=user.id).first()
+# ==================== 素材 CRUD ====================
 
-    if not media:
-        return json_ret(1, '素材不存在')
+medias_bp = CRUDBlueprint(
+    'medias', __name__,
+    model=Media,
+    search_fields=['title', 'description'],
+    filter_fields=['media_type', 'status'],
+    int_filter_fields=['folder_id'],
+    required_fields=['title'],
+    default_values={'media_type': 'video', 'status': 'draft', 'description': ''},
+    order_by=Media.created_at.desc(),
+)
 
-    return json_ret(0, '获取成功', media.to_dict())
 
+@medias_bp.hook('before_create')
+def _validate_media_type(data, user):
+    media_type = data.get('media_type') or 'video'
+    if media_type not in MEDIA_CONFIGS:
+        raise CRUDAbort(1, '不支持的素材类型')
+    dump_json_list(data)
+    return data
+
+
+@medias_bp.hook('before_update')
+def _prepare_media_update(data, record, user):
+    return dump_json_list(data)
+
+
+@medias_bp.hook('before_delete')
+def _cleanup_media_files(record, user):
+    _remove_oss_assets(record)
+    return True
+
+
+# ==================== 素材文件读取 ====================
 
 @medias_bp.route('/<int:media_id>/file', methods=['GET'])
+@require_login
 def get_media_file(media_id):
-    """获取素材文件 - OSS文件直接重定向，本地文件回退读取"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-
-    media = Media.query.filter_by(id=media_id, user_id=user.id).first()
-
+    """获取素材文件 - OSS 文件直接重定向，本地文件回退读取"""
+    media = Media.query.filter_by(id=media_id, user_id=request.current_user.id).first()
     if not media:
         return json_ret(1, '素材不存在')
 
-    # OSS 文件直接重定向
     if media.oss_url:
-        from flask import redirect
         return redirect(media.oss_url)
 
     # 本地回退：uploads/<user_id>/<media_type>/<media_id>.<ext>
-    from flask import send_file
-    from utils.oss import UPLOAD_FOLDER
     pattern = os.path.join(UPLOAD_FOLDER, str(media.user_id), media.media_type, f'{media.id}.*')
     matches = glob.glob(pattern)
     if matches:
         return send_file(matches[0], mimetype=media.get_mime_map(media.file_ext))
-
     return json_ret(1, '文件不存在')
-
-
-# ==================== 素材创建和更新 ====================
-
-@medias_bp.route('', methods=['POST'])
-def create_media():
-    """创建素材记录"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    data = request.get_json()
-    title = data.get('title')
-    media_type = data.get('media_type', 'video')
-    
-    if not title:
-        return json_ret(3, '标题不能为空')
-    
-    if media_type not in MEDIA_CONFIGS:
-        return json_ret(1, '不支持的素材类型')
-    
-    media = Media(
-        user_id=user.id,
-        folder_id=data.get('folder_id'),
-        media_type=media_type,
-        title=title,
-        description=data.get('description', ''),
-        oss_url=data.get('oss_url'),
-        oss_key=data.get('oss_key'),
-        file_size=data.get('file_size', 0),
-        file_ext=data.get('file_ext'),
-        duration=data.get('duration'),
-        width=data.get('width'),
-        height=data.get('height'),
-        cover_url=data.get('cover_url'),
-        tags=json.dumps(data.get('tags', [])),
-        status=data.get('status', 'draft')
-    )
-    
-    db.session.add(media)
-    db.session.commit()
-    
-    return json_ret(0, '素材创建成功', media.to_dict())
-
-
-@medias_bp.route('/<int:media_id>', methods=['PUT'])
-def update_media(media_id):
-    """更新素材信息"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    media = Media.query.filter_by(id=media_id, user_id=user.id).first()
-    
-    if not media:
-        return json_ret(1, '素材不存在')
-    
-    data = request.get_json()
-    
-    updatable_fields = [
-        'title', 'description', 'cover_url',
-        'oss_url', 'oss_key', 'file_size', 'file_ext',
-        'duration', 'width', 'height', 'status', 'folder_id'
-    ]
-    
-    for field in updatable_fields:
-        if field in data:
-            setattr(media, field, data[field])
-    
-    if 'tags' in data:
-        media.tags = json.dumps(data['tags'])
-    
-    db.session.commit()
-    
-    return json_ret(0, '更新成功', media.to_dict())
-
-
-@medias_bp.route('/<int:media_id>', methods=['DELETE'])
-def delete_media(media_id):
-    """删除素材"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    media = Media.query.filter_by(id=media_id, user_id=user.id).first()
-    
-    if not media:
-        return json_ret(1, '素材不存在')
-    
-    if media.oss_key and oss_uploader.enabled:
-        oss_uploader.delete_file(media.oss_key)
-    
-    # 删除封面
-    if media.cover_url and oss_uploader.enabled:
-        cover_key = media.cover_url.split('/')[-1]
-        oss_uploader.delete_file(f'covers/{cover_key}')
-    
-    db.session.delete(media)
-    db.session.commit()
-    
-    return json_ret(0, '删除成功')
 
 
 # ==================== 文件上传 ====================
 
 @medias_bp.route('/upload', methods=['POST'])
+@require_login
 def upload_media():
     """上传素材文件"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-
-    userId = user.id
+    user = request.current_user
 
     if 'file' not in request.files:
         return json_ret(3, '没有上传文件')
 
     file = request.files['file']
-
     if file.filename == '':
         return json_ret(3, '没有选择文件')
 
-    fileName = file.filename.rsplit('.', 1)
-    title = fileName[0].replace('.', '_')
-    ext = fileName[1].lower()
+    parts = file.filename.rsplit('.', 1)
+    if len(parts) != 2:
+        return json_ret(1, '不支持的文件格式')
+    title = parts[0].replace('.', '_')
+    ext = parts[1].lower()
 
     media_type = get_media_type(ext)
     if not media_type:
@@ -266,217 +148,132 @@ def upload_media():
             size_str = f"{max_size / 1024:.0f}KB"
         return json_ret(1, f'文件大小超过限制（最大{size_str}）')
 
-    folder_id = request.form.get('folder_id', 0)
+    folder_id = request.form.get('folder_id') or None
+    if folder_id:
+        try:
+            folder_id = int(folder_id)
+        except (TypeError, ValueError):
+            folder_id = None
     description = request.form.get('description', '')
-    tags = json.dumps(request.form.get('tags', []))
+    tags = request.form.get('tags', '[]')
     status = request.form.get('status', 'ready')
 
-    oss_result = None
-    if oss_uploader.enabled:
-        oss_result = oss_uploader.upload_with_thumbnail(file, userId, media_type)
+    if not oss_uploader.enabled:
+        return json_ret(1, '上传失败: OSS 未配置')
 
-    if oss_result and oss_result.get('success'):
-        media = Media(
-            user_id=user.id,
-            folder_id=folder_id,
-            media_type=media_type,
-            title=title,
-            description=description,
-            oss_url=oss_result.get('url'),
-            oss_key=oss_result.get('key'),
-            file_size=file_size,
-            file_ext=ext,
-            duration=oss_result.get('duration'),
-            width=oss_result.get('width'),
-            height=oss_result.get('height'),
-            cover_url=oss_result.get('cover_url'),
-            tags=tags,
-            status=status
-        )
-
-        try:
-            db.session.add(media)
-            db.session.commit()
-            return json_ret(0, '上传成功', media.to_dict())
-        except Exception as e:
-            db.session.rollback()
-            return json_ret(1, f'数据库保存失败: {str(e)}')        
-    else:
+    oss_result = oss_uploader.upload_with_thumbnail(file, user.id, media_type)
+    if not oss_result or not oss_result.get('success'):
         return json_ret(1, f'上传失败:{oss_result}')
+
+    media = Media(
+        user_id=user.id,
+        folder_id=folder_id,
+        media_type=media_type,
+        title=title,
+        description=description,
+        oss_url=oss_result.get('url'),
+        oss_key=oss_result.get('key'),
+        file_size=file_size,
+        file_ext=ext,
+        duration=oss_result.get('duration'),
+        width=oss_result.get('width'),
+        height=oss_result.get('height'),
+        cover_url=oss_result.get('cover_url'),
+        tags=tags,
+        status=status
+    )
+
+    try:
+        db.session.add(media)
+        db.session.commit()
+        return json_ret(0, '上传成功', media.to_dict())
+    except Exception as exc:
+        db.session.rollback()
+        return json_ret(1, f'数据库保存失败: {exc}')
 
 
 # ==================== 批量操作 ====================
 
 @medias_bp.route('/batch-delete', methods=['POST'])
+@require_login
 def batch_delete():
     """批量删除素材"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    data = request.get_json()
-    media_ids = data.get('media_ids', [])
-    
+    media_ids = (request.get_json(silent=True) or {}).get('media_ids') or []
     if not media_ids:
         return json_ret(3, '请选择要删除的素材')
-    
-    deleted_count = 0
-    for media_id in media_ids:
-        media = Media.query.filter_by(id=media_id, user_id=user.id).first()
-        if media:
-            # 删除 OSS 文件
-            if media.oss_key and oss_uploader.enabled:
-                oss_uploader.delete_file(media.oss_key)
-            # 删除封面
-            if media.cover_url and oss_uploader.enabled:
-                cover_key = media.cover_url.split('/')[-1]
-                oss_uploader.delete_file(f'covers/{cover_key}')
-            db.session.delete(media)
-            deleted_count += 1
-    
+
+    records = Media.query.filter(
+        Media.id.in_(media_ids), Media.user_id == request.current_user.id).all()
+    for media in records:
+        _remove_oss_assets(media)
+        db.session.delete(media)
     db.session.commit()
-    
-    return json_ret(0, f'成功删除{deleted_count}个素材', {'deleted_count': deleted_count})
+
+    return json_ret(0, f'成功删除{len(records)}个素材', {'deleted_count': len(records)})
 
 
 @medias_bp.route('/move', methods=['POST'])
+@require_login
 def move_medias():
     """移动素材到文件夹"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    data = request.get_json()
-    media_ids = data.get('media_ids', [])
+    data = request.get_json(silent=True) or {}
+    media_ids = data.get('media_ids') or []
     folder_id = data.get('folder_id')
-    
     if not media_ids:
         return json_ret(3, '请选择要移动的素材')
-    
+
     if folder_id:
-        folder = MediaFolder.query.filter_by(id=folder_id, user_id=user.id).first()
+        folder = MediaFolder.query.filter_by(
+            id=folder_id, user_id=request.current_user.id).first()
         if not folder:
             return json_ret(1, '文件夹不存在')
-    
-    for media_id in media_ids:
-        media = Media.query.filter_by(id=media_id, user_id=user.id).first()
-        if media:
-            media.folder_id = folder_id
-    
+
+    moved = Media.query.filter(
+        Media.id.in_(media_ids), Media.user_id == request.current_user.id
+    ).update({'folder_id': folder_id}, synchronize_session=False)
     db.session.commit()
-    
-    return json_ret(0, f'成功移动{len(media_ids)}个素材')
+    return json_ret(0, f'成功移动{moved}个素材', {'moved_count': moved})
 
 
-# ==================== 文件夹管理 ====================
+# ==================== 素材文件夹 CRUD ====================
 
-@medias_bp.route('/folders', methods=['GET'])
-def list_folders():
-    """获取文件夹列表"""
-    user = get_current_user()
-
-    if not user:
-        return json_ret(0, '获取成功', [])
-
-    folders = MediaFolder.query.filter_by(user_id=user.id).order_by(MediaFolder.sort_order).all()
-    totalCount = Media.query.filter_by(user_id=user.id).count()
-    folders = [folder.to_dict() for folder in folders]
-    return json_ret(0, '获取成功', {'folders': folders, 'totalCount': totalCount})
+media_folders_bp = CRUDBlueprint(
+    'media_folders', __name__,
+    model=MediaFolder,
+    url_prefix='/api/medias/folders',
+    required_fields=['name'],
+    list_mode='all',
+    list_wrap_key='folders',
+    order_by=MediaFolder.sort_order,
+    default_values={'color': '#3b82f6', 'sort_order': 0},
+)
 
 
-@medias_bp.route('/folders', methods=['POST'])
-def create_folder():
-    """创建文件夹"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-
-    data = request.get_json()
-    name = data.get('name')
-
-    if not name:
-        return json_ret(3, '文件夹名称不能为空')
-
-    media_type = data.get('media_type', None)
-
-    folder = MediaFolder(
-        user_id=user.id,
-        media_type=media_type,
-        name=name,
-        parent_id=data.get('parent_id'),
-        color=data.get('color', '#3b82f6'),
-        icon=data.get('icon'),
-        sort_order=data.get('sort_order', 0)
-    )
-
-    db.session.add(folder)
-    db.session.commit()
-
-    return json_ret(0, '文件夹创建成功', folder.to_dict())
+@media_folders_bp.hook('after_list')
+def _folder_list_payload(data, user):
+    """前端除文件夹外还要总素材数"""
+    data['totalCount'] = Media.query.filter_by(user_id=user.id).count()
+    return data
 
 
-@medias_bp.route('/folders/<int:folder_id>', methods=['PUT'])
-def update_folder(folder_id):
-    """更新文件夹"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    folder = MediaFolder.query.filter_by(id=folder_id, user_id=user.id).first()
-    
-    if not folder:
-        return json_ret(1, '文件夹不存在')
-    
-    data = request.get_json()
-    
-    if 'name' in data:
-        folder.name = data['name']
-    if 'color' in data:
-        folder.color = data['color']
-    if 'icon' in data:
-        folder.icon = data['icon']
-    if 'sort_order' in data:
-        folder.sort_order = data['sort_order']
-    
-    db.session.commit()
-    
-    return json_ret(0, '更新成功', folder.to_dict())
-
-
-@medias_bp.route('/folders/<int:folder_id>', methods=['DELETE'])
-def delete_folder(folder_id):
-    """删除文件夹"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    folder = MediaFolder.query.filter_by(id=folder_id, user_id=user.id).first()
-    
-    if not folder:
-        return json_ret(1, '文件夹不存在')
-    
-    Media.query.filter_by(folder_id=folder_id).update({'folder_id': None})
-    
-    db.session.delete(folder)
-    db.session.commit()
-    
-    return json_ret(0, '删除成功')
+@media_folders_bp.hook('before_delete')
+def _release_folder_members(record, user):
+    Media.query.filter_by(folder_id=record.id, user_id=user.id).update(
+        {'folder_id': None}, synchronize_session=False)
+    return True
 
 
 # ==================== 统计 ====================
 
 @medias_bp.route('/stats', methods=['GET'])
+@require_login
 def get_stats():
     """获取素材统计"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
-    
-    stats = {}
-    for media_type in MEDIA_CONFIGS.keys():
-        count = Media.query.filter_by(user_id=user.id, media_type=media_type).count()
-        stats[media_type] = count
-    
+    uid = request.current_user.id
+    stats = {
+        media_type: Media.query.filter_by(user_id=uid, media_type=media_type).count()
+        for media_type in MEDIA_CONFIGS
+    }
     stats['total'] = sum(stats.values())
-    
     return json_ret(0, '获取成功', stats)
+

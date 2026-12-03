@@ -12,6 +12,15 @@ $(function() {
     let selectedMedias = [];
     let currentKeyword = '';
 
+    // 给站内 /api/... 文件地址补上 token，img/video/audio 标签无法自定义请求头
+    function withAuth(url) {
+        if (!url) return '';
+        if (url.indexOf('/api/') !== 0) return url;
+        const token = window.app && window.app.userToken;
+        if (!token || url.indexOf('token=') !== -1) return url;
+        return url + (url.indexOf('?') === -1 ? '?' : '&') + 'token=' + encodeURIComponent(token);
+    }
+
     // 页面初始化
     async function init() {
         console.log('素材管理页面初始化...');
@@ -155,9 +164,9 @@ $(function() {
 
         // 预览弹窗 - 使用事件委托
         $(document).on('click', '#btn-close-preview', closePreview);
-        $(document).on('click', '#preview-modal', function(e) {
-            if (e.target === this) closePreview();
-        });
+        AppManager.bindOverlayClose('#preview-modal', closePreview);
+        AppManager.bindOverlayClose('#upload-modal', hideUploadModal);
+        AppManager.bindOverlayClose('#create-folder-modal', hideCreateFolderModal);
 
         // 卡片点击
         $(document).on('click', '.media-card', function(e) {
@@ -259,7 +268,7 @@ $(function() {
                     title: media.title || '未命名',
                     media_type: media.media_type,
                     media_type_name: media.media_type_name || media.media_type,
-                    thumbnail: media.cover_url || '',
+                    thumbnail: withAuth(media.cover_url || media.file_url),
                     size: formatFileSize(media.file_size),
                     createdAt: media.created_at ? new Date(media.created_at).toLocaleDateString('zh-CN') : ''
                 };
@@ -392,7 +401,7 @@ $(function() {
 
     async function startUpload() {
         if (selectedFiles.length === 0) {
-            alert('请先选择要上传的文件');
+            window.app.ui.error('请先选择要上传的文件');
             return;
         }
 
@@ -480,7 +489,7 @@ $(function() {
     async function createFolder() {
         var name = $('#folder-name-input').val().trim();
         if (!name) {
-            alert('请输入文件夹名称');
+            window.app.ui.error('请输入文件夹名称');
             return;
         }
 
@@ -490,7 +499,7 @@ $(function() {
             hideCreateFolderModal();
         } catch (error) {
             console.error('创建文件夹失败:', error);
-            alert('创建文件夹失败: ' + error.message);
+            window.app.ui.error('创建文件夹失败: ' + error.message);
         }
     }
 
@@ -506,7 +515,7 @@ $(function() {
             }
 
             var previewHtml = '';
-            var fileUrl = media.file_url || media.oss_url;
+            var fileUrl = withAuth(media.file_url || media.oss_url);
 
             switch (media.media_type) {
                 case 'image':
@@ -551,16 +560,15 @@ $(function() {
     }
 
     // 删除文件夹
-    function deleteFolder(folderId) {
-        if (!confirm('确定要删除这个文件夹吗？文件夹内的素材将移动到根目录。')) {
-            return;
-        }
+    async function deleteFolder(folderId) {
+        const ok = await AppManager.confirm({ title: '删除文件夹', content: '确定要删除这个文件夹吗？文件夹内的素材将移动到根目录。' });
+        if (!ok) return;
         window.app.delete('/medias/folders/' + folderId).then(function(res) {
             if (res.code === 0) {
                 loadFolders();
                 loadMedias();
             } else {
-                alert(res.msg || '删除失败');
+                window.app.ui.error(res.msg || '删除失败');
             }
         });
     }
@@ -572,22 +580,21 @@ $(function() {
                 loadMedias();
                 loadFolders();
             } else {
-                alert(res.msg || '移动失败');
+                window.app.ui.error(res.msg || '移动失败');
             }
         });
     }
 
     // 删除单个素材
-    function deleteSingleMedia(mediaId) {
-        if (!confirm('确定要删除这个素材吗？')) {
-            return;
-        }
+    async function deleteSingleMedia(mediaId) {
+        const ok = await AppManager.confirm({ title: '删除素材', content: '确定要删除这个素材吗？' });
+        if (!ok) return;
         window.app.delete('/medias/' + mediaId).then(function(res) {
             if (res.code === 0) {
                 loadMedias();
                 loadFolders();
             } else {
-                alert(res.msg || '删除失败');
+                window.app.ui.error(res.msg || '删除失败');
             }
         });
     }
@@ -602,7 +609,7 @@ $(function() {
             if (res.code === 0) {
                 loadMedias();
             } else {
-                alert(res.msg || '重命名失败');
+                window.app.ui.error(res.msg || '重命名失败');
             }
         });
     }

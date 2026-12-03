@@ -2,17 +2,23 @@
 
 class DialogManager {
     static dialogs = new Map()
+    static activeTips = new Map()
     // 统一的对话框模板
     static _template(options) {
-        const { id, title, content, widthCss, buttons } = options;
+        const { id, title, desc, content, widthCss, buttons } = options;
         return `
-            <div id="${id}" style="position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.5);display:flex;align-items:center;justify-content:center;z-index:9999;">
-                <div style="${widthCss}margin:0 32px;background:var(--box-bg, #fff);border:1px solid var(--border-color, #e5e5e0);border-radius:16px;padding:24px;box-shadow:0 20px 25px -5px rgba(0,0,0,0.1);max-height:90vh;overflow-y:auto;width:100%;">
-                    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
-                        <h3 style="font-size:18px;font-weight:600;color:var(--box-text, #211922);">${title}</h3>
+            <div id="${id}" class="fixed inset-0 bg-black/80 flex items-center justify-center z-50">
+                <div class="rounded-lg p-6 ${widthCss} mx-8 shadow-xl w-full max-h-[90vh] overflow-y-auto" 
+                     style="background:var(--box-bg, #fff); border:1px solid var(--border-color, #ccc);">
+                    <div class="flex items-center justify-between mb-4">
+                        <div>
+                            <h3 class="text-lg font-semibold">${title}</h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400">${desc}</p>
+                        </div>
+                        <button class="text-gray-500 hover:text-gray-900" data-action="cancel"><i class="fas fa-times text-lg"></i></button>
                     </div>
-                    <div element="content" style="margin-bottom:24px;">${content}</div>
-                    <div style="display:flex;justify-content:flex-end;gap:12px;">
+                    <div element="content" class="mb-6">${content}</div>
+                    <div class="flex justify-end space-x-3">
                         ${buttons}
                     </div>
                 </div>
@@ -22,14 +28,14 @@ class DialogManager {
 
     // 统一的按钮模板
     static _buttonTemplate(type, text, className = '') {
-        const baseStyle = 'padding:8px 16px;border-radius:12px;border:none;font-size:14px;font-weight:500;cursor:pointer;outline:none;';
-        const typeStyles = {
-            cancel: 'background:#e5e5e0;color:#211922;',
-            confirm: 'background:#e60023;color:#ffffff;',
-            primary: 'background:#3b82f6;color:#ffffff;'
+        const baseClass = 'px-4 py-2 rounded-md focus:outline-none focus:ring-2';
+        const typeClasses = {
+            cancel: 'text-gray-700 bg-gray-100 hover:bg-gray-200 focus:ring-gray-500',
+            confirm: 'text-white bg-red-500 hover:bg-red-600 focus:ring-red-500',
+            primary: 'text-white bg-blue-500 hover:bg-blue-600 focus:ring-blue-500'
         };
         
-        return `<button data-action="${type}" style="${baseStyle}${typeStyles[type]}">${text}</button>`;
+        return `<button data-action="${type}" class="${baseClass} ${typeClasses[type]} ${className}">${text}</button>`;
     }
 
     // 核心创建方法
@@ -37,9 +43,10 @@ class DialogManager {
         const defaults = {
             id: `app_${type}_${Math.random().toString(36).substr(2, 9)}`,
             title: '提示',
+            desc: '',
             content: '',
             contentNode: null,
-            widthCss: 'max-width:512px;',
+            widthCss: 'max-w-sm',
             confirmText: '确定',
             cancelText: '取消',
             onShow: null,
@@ -186,9 +193,11 @@ class DialogManager {
         
         // 创建提示元素
         const $tip = $(`
-            <div id="${tipId}" style="display:flex;align-items:center;gap:8px;">
-                ${config.showIcon ? `<span style="font-size:16px;font-weight:bold;">${theme.icon}</span>` : ''}
-                <span style="flex:1;line-height:1.4;">${message}</span>
+            <div id="${tipId}" class="tip-container">
+                <div class="tip-content">
+                    ${config.showIcon ? `<span class="tip-icon">${theme.icon}</span>` : ''}
+                    <span class="tip-message">${message}</span>
+                </div>
             </div>
         `);
 
@@ -213,12 +222,32 @@ class DialogManager {
             pointerEvents: 'none'
         });
 
+        // 内容样式
+        $tip.find('.tip-content').css({
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px'
+        });
+
+        $tip.find('.tip-icon').css({
+            fontSize: '16px',
+            fontWeight: 'bold'
+        });
+
+        $tip.find('.tip-message').css({
+            flex: 1,
+            lineHeight: '1.4'
+        });
+
         // 设置位置
         DialogManager._setTipPosition($tip, config);
         
         // 添加到页面
         $('body').append($tip);
-        
+
+        // 注册到活跃列表，触发同方向堆叠布局
+        DialogManager._registerTip(tipId, $tip, config);
+
         // 显示动画
         requestAnimationFrame(() => {
             $tip.css({
@@ -230,11 +259,13 @@ class DialogManager {
         // 自动关闭
         if (config.duration > 0) {
             setTimeout(() => {
+                // 先从活跃列表移除，让其他 tip 回填空位
+                DialogManager._unregisterTip(tipId, config);
                 $tip.css({
                     opacity: 0,
                     transform: DialogManager._getTipHideTransform(config.position)
                 });
-                
+            
                 setTimeout(() => $tip.remove(), 400);
             }, config.duration);
         }
@@ -298,6 +329,50 @@ class DialogManager {
         
         const pos = positions[config.position] || positions.top;
         $tip.css(pos);
+    }
+
+    // 注册 tip 到活跃列表，并按方向重新堆叠
+    static _registerTip(tipId, $tip, config) {
+        const pos = config.position || 'top';
+        if (!DialogManager.activeTips.has(pos)) {
+            DialogManager.activeTips.set(pos, []);
+        }
+        const list = DialogManager.activeTips.get(pos);
+        // 新 tip 放在最前（最靠近边缘），旧 tip 向远离方向推
+        list.unshift({ id: tipId, $el: $tip, config });
+        DialogManager._relayoutTips(pos);
+    }
+
+    // 从活跃列表移除，并让后续 tip 回填空位
+    static _unregisterTip(tipId, config) {
+        const pos = (config && config.position) || 'top';
+        const list = DialogManager.activeTips.get(pos);
+        if (!list) return;
+        const idx = list.findIndex(t => t.id === tipId);
+        if (idx === -1) return;
+        list.splice(idx, 1);
+        DialogManager._relayoutTips(pos);
+    }
+
+    // 同方向 tip 沿远离边缘方向依次堆叠
+    static _relayoutTips(position) {
+        const list = DialogManager.activeTips.get(position) || [];
+        const gap = 10;
+        const offset = (list[0] && list[0].config.offset) != null ? list[0].config.offset : 30;
+        const verticalKey = {
+            top: 'top', 'top-left': 'top', 'top-right': 'top',
+            bottom: 'bottom', 'bottom-left': 'bottom', 'bottom-right': 'bottom'
+        }[position];
+
+        // center 等不堆叠的位置，保持原样
+        if (!verticalKey) return;
+
+        let cumulative = offset;
+        list.forEach((item) => {
+            const h = item.$el.outerHeight() || 40;
+            item.$el.css(verticalKey, cumulative);
+            cumulative += h + gap;
+        });
     }
 
     static closeDialog(id) {
@@ -423,7 +498,8 @@ class FormManager {
             var name = el.attr('name');
             var type = el.attr('type');
 
-            if(type == 'radio'){
+            if(type == 'radio' || type == 'checkbox'){
+                el.attr('checked', item[name])
                 return;
             }
 
@@ -487,7 +563,10 @@ class NetManager {
     }
     static async get(url, data, headers) {
         if(data){
-            url += '?' + $.param(data)
+            var pa = $.param(data)
+            if(pa){
+              url += '?' + $.param(data)            
+            }
         }
         const ret = await fetch(url, {
             method: 'GET',
@@ -511,39 +590,17 @@ class NetManager {
           delete headers.method
         }
         
-        var fetchOptions = {
-            method: method,
-            body: data
-        };
-
-        
-        if(data instanceof FormData){
-            // FormData 不设置 Content-Type，让浏览器自动设置 multipart/form-data
-            fetchOptions.headers = headers || {};
-        } else {
-            fetchOptions.body = JSON.stringify(data)
-            fetchOptions.headers = Object.assign({
-                'Content-Type': 'application/json',
-            }, headers || {})
+        if(!(data instanceof FormData)){
+          data = JSON.stringify(data)
+          headers = Object.assign({
+              'Content-Type': 'application/json',
+          }, headers)
         }
       
-        const ret = await fetch(url, fetchOptions)
-        .then(response => {
-            if(response.ok){
-                return response.json()
-            }else{
-                return {code:-1, msg:'网络错误:'+response.status+':'+response.statusText}
-            }
-        })
-        return ret
-    }
-    static async delete(url, headers) {
-        headers = Object.assign({
-            'Content-Type': 'application/json',
-        }, headers)
         const ret = await fetch(url, {
-            method: 'DELETE',
-            headers: headers
+            method: method,
+            headers: headers,
+            body: data
         })
         .then(response => {
             if(response.ok){
@@ -773,28 +830,42 @@ class AppElement {
         var html = that.app.template(that.conf.element, confData);
         var contentEl = $(html)
         var box = that.root
+        
+
         if(elementQuery){
             contentEl = contentEl.find(elementQuery)
-            box.find(elementQuery).replaceWith(contentEl)
-        }else if(res.p > 1){
-            box = that.root.children().last()
-            box.append(contentEl.children())
-        }else{
+            box = box.find(elementQuery)
+            // box.find(elementQuery).replaceWith(contentEl)
+        }
+        
+        // if(res.p > 1){
+        //     // box = that.root.children().last()
+        //     // box.append(contentEl)
+            
+        // }else{
+            
+        if(!res.p || res.p == 1){
             if(that.conf.itemCss){
                 contentEl.addClass(that.conf.itemCss)
             }
 
             box.empty()
-            if(contentEl.length == 1){
-                contentEl = contentEl.children()                    
-            }
-            box.append(contentEl)
+            // if(contentEl.length == 1){
+            //     contentEl = contentEl.children()                    
+            // }
+            // box.append(contentEl)
         }
+
+        if(contentEl.length == 1){
+            contentEl = contentEl.children()                    
+        }
+        box.append(contentEl)
+
         that.scan()
         that.app.scan()
     }
     // 工具方法
-    tip(message, type = 'info', position = 'top-right') {
+    tip(message, type = 'info', position = 'center') {
         AppManager.tip(message, { 'position': position, 'type': type });
     }
 
@@ -855,6 +926,7 @@ class AppManager{
     elementData = new Map
     instance = new Map
     checkTemplateLoaded = new Map
+    templates = new Map
 
 
     event(event, func){
@@ -920,7 +992,6 @@ class AppManager{
     }
 
     async get(path, data){
-        const that = this
         if(path && path.indexOf('http') == -1 && this.conf.netHost){
             path = this.conf.netHost + path
         }
@@ -931,24 +1002,14 @@ class AppManager{
             }
         }
         const res = await NetManager.get(path, data, headers)
-        // 统一错误处理
-        if(res.code != 0){
-            AppManager.alert(res.msg)
+        // 统一拦截未登录响应：组件级请求也不各自处理
+        if(this.isAuthError(res)){
+            this.handleTokenExpired(res)
         }
         return res
     }
 
     async post(path, data, conf={}){
-        conf.method = 'POST'
-        return this._sendRequest(path, data, conf)
-    }
-
-    async put(path, data, conf={}){
-        conf.method = 'PUT'
-        return this._sendRequest(path, data, conf)
-    }
-
-    async _sendRequest(path, data, conf={}){
         const that = this
         that.loading(true)  
         if(path && path.indexOf('http') == -1 && this.conf.netHost){
@@ -963,6 +1024,10 @@ class AppManager{
         }
         return await NetManager.post(path, data, headers).then(res=>{
             that.loading(false)
+            if(that.isAuthError(res)){
+                that.handleTokenExpired(res)
+                return res
+            }
             if(res.code != 0 && !conf.not_err_alert){
                 AppManager.alert(res.msg)
             }
@@ -974,32 +1039,34 @@ class AppManager{
         })
     }
 
-    // DELETE 请求
-    async delete(path, conf={}) {
-        const that = this
-        that.loading(true)  
-        if(path && path.indexOf('http') == -1 && this.conf.netHost){
-            path = this.conf.netHost + path
-        }
-        var headers = {}
-        if(this.userToken){
-            headers['Authorization'] = `Bearer ${this.userToken}`
-        }
-        return await NetManager.delete(path, headers).then(res=>{
-            that.loading(false)
-            if(res.code != 0 && !conf.not_err_alert){
-                AppManager.alert(res.msg)
-            }
-            return res
-        }).catch((e) => {
-            that.loading(false)
-            AppManager.alert('请求失败，请稍后重试')
-            return e
-        })
+    async put(path, data, conf={}){
+        return await this.post(path, data, {...conf, method:'PUT'})
+    }
+
+    async delete(path, data, conf={}){
+        return await this.post(path, data, {...conf, method:'DELETE'})
     }
     
+    // 统一判定「未登录」：13 默认文案为「未登录」；dbadmin 的 13「无权访问」不触发跳转
+    isAuthError(res){
+        if(!res || res.code === undefined || res.code === null){
+            return false
+        }
+        if(res.code == 401){
+            return true
+        }
+        if(res.code == 13){
+            return !res.msg || res.msg === '未登录'
+        }
+        return false
+    }
+
     // 处理token过期
     handleTokenExpired(res){
+        if(this._authRedirecting){
+            return
+        }
+        this._authRedirecting = true
         this.setUserToken(null)  // 清除token
         AppManager.tip('登录已过期，请重新登录', 'warning')
         
@@ -1023,6 +1090,12 @@ class AppManager{
         }
         
         return DialogManager.modal(conf)
+    }
+
+    modalbind(modalId){
+        this.event(`${modalId}:show`, (e, node)=>{$(`#${modalId}`).show()})
+        this.event(`${modalId}:hide`, (e, node)=>{$(`#${modalId}`).hide()})
+        this.event(`${modalId}:confirm`, (e, node)=>{$(`#${modalId}`).hide()})
     }
 
     mixObjAttr(mixObj){
@@ -1067,12 +1140,22 @@ class AppManager{
         window.location.href = path
     }
 
+    async configureApp() {
+        for(let [key, value] of AppManager.elementClass.entries()){
+            if(value.setup && !value.installed){
+                await value.setup(this)
+                value.installed = true
+            }
+        }
+    }
+
     async start() {
         var dataOk = true
         var scanOk = true
         if(this.conf.dataSource){
             dataOk = await this.loadData()
         }
+        await this.configureApp()
         scanOk = await this.scan()
         this.trigger('app:ready')
         this.inited = scanOk
@@ -1099,16 +1182,15 @@ class AppManager{
         const that = this
         return that.get(that.conf.dataSource).then((res)=>{
             if(res.code != 0){
-                if(res.code == 13){
-                  that.handleTokenExpired(res)
-                  return false
+                if(res.code == 13 && that.conf.checkTokenUrl){
+                    location.href = that.conf.checkTokenUrl
                 }else if(res.redirect){
                     location.href = res.redirect
                 }else{
+                    AppManager.alert(res.msg)
                     if(!that.conf.loadDataErrorTip){
                         return false;
                     }
-                    AppManager.alert(res.msg)
                     that.loadTemplate(['cube-notfound']).then(()=>{
                         var html = that.template('cube-notfound', {data: res})
                         $('main,.max-w-screen-2xl').eq(0).html(html)
@@ -1135,18 +1217,38 @@ class AppManager{
         })
     }
 
-    setTheme(theme){
-        const that = this
+    // 主题系统：palette(配色) × mode(亮/夜读)
+    // 存储键 jishi-theme = {palette, mode}；兼容旧版 'theme'(light/dark) 自动迁移
+    setTheme(opt){
+        const $html = $('html')
+        const PALETTES = ['snow','moon','celadon','lotus','stone','slate','sand']
+        const DEFAULTS = { palette: 'sand', mode: 'light' }
 
-        if(theme){
-            localStorage.setItem('theme', theme)
-        }else{
-            theme = localStorage.getItem('theme')
+        // 读取当前（含旧版迁移）
+        let cur = null
+        try { cur = JSON.parse(localStorage.getItem('jishi-theme') || 'null') } catch(e) { cur = null }
+        if (!cur) {
+            const legacy = localStorage.getItem('theme') // 旧版 'light'/'dark'
+            cur = { palette: DEFAULTS.palette, mode: (legacy === 'dark' ? 'dark' : 'light') }
+        }
+        if (PALETTES.indexOf(cur.palette) < 0) cur.palette = DEFAULTS.palette
+        if (cur.mode !== 'dark') cur.mode = 'light'
+
+        // 应用新值
+        if (opt) {
+            if (typeof opt === 'string') opt = { mode: opt } // 兼容 setTheme('dark')
+            cur.palette = (opt.palette && PALETTES.indexOf(opt.palette) >= 0) ? opt.palette : cur.palette
+            cur.mode = (opt.mode === 'dark') ? 'dark' : (opt.mode === 'light' ? 'light' : cur.mode)
+            localStorage.setItem('jishi-theme', JSON.stringify(cur))
+            localStorage.removeItem('theme') // 清掉旧键
         }
 
-        if(theme && $('html').attr('class') != theme){
-            $('html').attr('class', theme)
-        }
+        // 写入 DOM：清旧 class，设新属性
+        const cls = ($html.attr('class') || '')
+        if (cls === 'light' || cls === 'dark') $html.removeAttr('class')
+        $html.attr('data-palette', cur.palette)
+        $html.attr('data-mode', cur.mode)
+        return cur
     }
 
     setData(name, key, data){
@@ -1170,6 +1272,41 @@ class AppManager{
         return true
     }
 
+    extendData(data){
+        if(!data || typeof data !== 'object'){
+            return false
+        }
+        
+        var oldData = this.conf.data || {}
+        // 深度合并对象
+        function deepMerge(target, source) {
+            if(typeof target !== 'object'  || typeof source !== 'object'){
+                console.error('deepMerge error')
+                return target
+            }
+            for (var key in source) {
+                if (source.hasOwnProperty(key) && source[key] !== undefined) {
+                    if (target[key] && typeof target[key] === 'object') {
+                        if(!Array.isArray(target[key])){
+                            deepMerge(target[key], source[key])
+                        }else{
+                            console.error('deepMerge Array error')
+                        }
+                    } else {
+                        console.log(key,target[key], source[key])
+                        target[key] = source[key]
+                    }
+                }
+            }
+            return target
+        }
+        
+        deepMerge(oldData, data)
+        // 使用jQuery的深度合并
+        // this.conf.data = $.extend(true, {}, oldData, data)
+        return true
+    }
+
     setAttr(name, data){
         var oldData = this.conf.attr
         if(name instanceof Object){
@@ -1186,6 +1323,14 @@ class AppManager{
         return true
     }
 
+    getElement(elementId, nodeId){
+        let el = this.element.get(elementId)
+        if(nodeId){
+            el = el.find(`[element="${nodeId}"]`).first()
+        }
+        return el
+    }
+    
     async scan(){
         var that = this
         var conf = that.conf;
@@ -1195,7 +1340,8 @@ class AppManager{
         that.isScanLock = true
         var nodes = $('.app_element');
         var templateNames = []
-        $.each(nodes, function(index, node){
+
+        nodes.length && $.each(nodes, function(index, node){
             node = $(node);
             var data = node.data()
             if(node.attr('slot')){
@@ -1204,11 +1350,17 @@ class AppManager{
             if(node.parents('[slot]').length){
                 return
             }
+
             let name = node.prop('tagName').toLowerCase();
             let element = data.element // || node.attr('data-element');
             if(element){
                 name = element
             }
+
+            if(that.checkTemplateLoaded.get(name)){
+                return;
+            }
+
             let path = data.path // || node.attr('data-path');
             if(path){
                 name = path + '/' + name
@@ -1227,9 +1379,10 @@ class AppManager{
 
         if(that.firstScan){
             nodes = $('template, script[type="text/html"]');
-            $.each(nodes, function(index, node){
-                let name = node.id.toLowerCase().replace('-template','');
-                that.checkTemplateLoaded.set(name,node);    
+            $.each(nodes, (index, node) => {
+                this.parseTemplate(node.outerHTML)
+                // let name = node.id.toLowerCase().replace('-template','');
+                // that.checkTemplateLoaded.set(name,node);    
             });
     
             templateNames = templateNames.concat(conf.templateNames)
@@ -1240,13 +1393,15 @@ class AppManager{
             templateNames = $.unique(templateNames)
             console.log('loadTemplate', templateNames)
             await that.loadTemplate(templateNames)
-            that.render()
         }
 
+        that.appRender()
         that.isScanLock = false
 
-        if($('.app_element:not([slot])').length){
+        if($('.app_element:not([slot]):not([defer-inited])').length){
             return await that.scan()
+        }else{
+            await this.configureApp()
         }
         
         return true
@@ -1282,125 +1437,210 @@ class AppManager{
         newNode.attr('data-comp', data.element)
         parent.replaceWith(newNode);
 
-        var oldClass = that.instance.get(data.id)
+        var oldClass = that.instance.get(id)
         oldClass && oldClass.distory && oldClass.distory()
 
         let elementClass =AppManager.elementClass.get(data.element);
         if(elementClass){
-            that.instance.set(data.id, new elementClass(that, newNode, data))
+            that.instance.set(id, new elementClass(that, newNode, data))
         }else if(data.net == true){
             var action = new AppElement(that, newNode, data)
-            that.instance.set(data.id, action)
+            that.instance.set(id, action)
         }
 
+        that.element.set(id, newNode)
+        that.elementData.set(id, data)
+
+        console.log(id, data)
+
+        that.appRender()
+    }
+
+    newElement(elementName, data){
+        var conf = this.conf;
+
+        var node = $('<'+elementName+'>')
+        node.data(data)
+
+        node = this.elementRender(node)
+
+        return node
+    }
+
+    elementRender(node){
+        var that = this;
+        var conf = that.conf;
+        
+        if(node.attr('slot')){
+            return
+        }
+        if(node.parents('[slot]').length){
+            return
+        }
+
+        if(node.attr('defer-inited')){
+            return
+        }
+
+        let name = node.prop('tagName').toLowerCase();
+        let data = node.data()
+        
+        if(data.element){
+            name = data.element
+        }else{
+            data.element = name
+        }
+
+        if(conf.attr[name]){
+            data = $.extend({}, conf.attr[name],  data)
+        }
+
+        if(data.initData){
+            data = $.extend({}, conf.data[data.initData], data)
+        }
+
+        if(data.conf){
+            data = $.extend(true, {}, data, data.conf)
+        }
+
+        if(data.notInit == 'true'){
+            node.remove()
+            return
+        }
+
+        if(node.attr('defer-init') !== undefined){
+            // 延迟渲染：只注册到 element/elementData，不替换节点不实例化
+            // 打 data-defer-registered 标记，避免 scan 递归时重复处理
+            if(!data.id){
+                data.id = 'app_node_'+Math.random().toString(36).substr(2, 9)
+                node.prop('id', data.id)
+                node.data('id', data.id)
+            }
+
+            node.removeAttr('defer-init').attr('defer-inited', 'true')
+            that.element.set(data.id, node)
+            that.elementData.set(data.id, data)
+            return
+        }
+
+        console.log(name, data)
+
+        let newNode = $(that.template(name, data))
+        if(!data.id){
+            data.id = 'app_node_'+Math.random().toString(36).substr(2, 9)
+            newNode.prop('id', data.id)
+        }
+        
+        let content = node.html()
+        if(content){
+            data.content = content
+            let contentEl = $('<div>'+content+'</div>')
+            contentEl.children().each(function(index, node){
+                node = $(node)
+                let slot = node.attr('slot')
+                node.removeAttr('slot')
+                if(slot == 'true'){
+                    newNode.find('slot').replaceWith(node);
+                }else{
+                    let slotEl = newNode.find(`[slot="${slot}"]`)
+                    slotEl.append(node);
+                    slotEl.removeAttr('slot')
+                }
+            })
+        }
+        if(data.style){
+            newNode[0].style = data.style 
+        }
+        newNode.attr('data-comp', name)
+        node.replaceWith(newNode);
         that.element.set(data.id, newNode)
         that.elementData.set(data.id, data)
 
-        that.render()
+        try{
+            let elementClass =AppManager.elementClass.get(name);
+            let action = elementClass
+            if(elementClass){
+                action = new elementClass(that, newNode, data)
+                that.instance.set(data.id, action)
+            }else if(data.net == true){
+                action = new AppElement(that, newNode, data)
+                that.instance.set(data.id, action)
+            }
+        }catch(e){
+            console.error(e)
+        }
+
+        return newNode
     }
 
-    render(){
+    appRender(){
         var that = this;
-        var conf = that.conf;
         var nodes = $('.app_element');
-        $.each(nodes, function(index, node){
+        nodes.length && $.each(nodes, function(index, node){
             node = $(node);
-            if(node.attr('slot')){
-                return
-            }
-            if(node.parents('[slot]').length){
-                return
-            }
-            let name = node.prop('tagName').toLowerCase();
-            
-            let data = node.data()
-            if(data.element){
-                name = data.element
-            }else{
-                data.element = name
-            }
-
-            if(conf.attr[name]){
-                data = $.extend({}, conf.attr[name],  data)
-            }
-
-            if(data.initData){
-                data = $.extend({}, conf.data[data.initData], data)
-            }
-
-            if(data.conf){
-                data = $.extend(true, {}, data, data.conf)
-            }
-
-            if(data.notInit == 'true'){
-                node.remove()
-                return
-            }
-
-            console.log(name, data)
-
-            let newNode = $(that.template(name, data))
-            if(!data.id && !newNode.prop('id')){
-                data.id = 'app_node_'+Math.random().toString(36).substr(2, 9)
-                newNode.prop('id', data.id)
-            }
-            
-            let content = node.html()
-            if(content){
-                data.content = content
-                let contentEl = $('<div>'+content+'</div>')
-                contentEl.children().each(function(index, node){
-                    node = $(node)
-                    let slot = node.attr('slot')
-                    node.removeAttr('slot')
-                    if(slot == 'true'){
-                        newNode.find('slot').replaceWith(node);
-                    }else{
-                        let slotEl = newNode.find(`[slot="${slot}"]`)
-                        slotEl.append(node);
-                        slotEl.removeAttr('slot')
-                    }
-                })
-                // contentEl = contentEl.removeAttr('slot');
-                // newNode.find('slot').replaceWith(contentEl);
-            }
-            if(data.style){
-                newNode[0].style = data.style 
-            }
-            newNode.attr('data-comp', name)
-            node.replaceWith(newNode);
-            that.element.set(data.id, newNode)
-            that.elementData.set(data.id, data)
-
-            try{
-                let elementClass =AppManager.elementClass.get(name);
-                let action = elementClass
-                if(elementClass){
-                    action = new elementClass(that, newNode, data)
-                    that.instance.set(data.id, action)
-                }else if(data.net == true){
-                    action = new AppElement(that, newNode, data)
-                    that.instance.set(data.id, action)
-                }
-            }catch(e){
-                console.error(e)
-            }
-            
+            that.elementRender(node)
         });
     }
+
     template(name, data) {
         if(!this.checkTemplateLoaded.get(name)){
             console.error('template not exist! name:'+name)
             return ''
         }
-        return template(name + '-template', data);
+        var templateContent = this.templates.get(name)
+        if(!templateContent){
+            console.error('templateContent not exist! name:'+name)
+            return ''
+        }
+        var render = template.compile(templateContent, {escape: true})
+        return render(data)
+        // return template(name + '-template', data);
+    }
+    parseTemplate(templateHtml){
+        // 模板片段预处理：去标签间空白、还原 outerHTML 序列化产生的实体。
+        // 只作用于 <template> 内部（art-template 编译来源），不能全局处理 templateHtml，
+        // 否则会破坏随模板文件 append 到 root 的真实组件节点（inline 间距、<pre>、实体文本）
+        var cleanTpl = function(html){
+            return html
+                .replace(/>\s+[<{]|[}>]\s+</g, m => m.trim())
+                .replace(/&#39;|&lt;|&gt;|&amp;/g, m => ({'&#39;':"'",'&lt;':'<','&gt;':'>','&amp;':'&'}[m]));
+        };
+        // 用正则提取 <template> 标签内容，存入 t_content（name -> innerHTML）
+        var t_regex = /<template\s+[^>]*id="([^"]+)"[^>]*>([\s\S]*?)<\/template>/gi;
+        var t_match;
+        while ((t_match = t_regex.exec(templateHtml)) !== null) {
+            var t_name = t_match[1].toLowerCase().replace('-template', '');
+            var t_inner = cleanTpl(t_match[2].trim());
+            this.templates.set(t_name, t_inner);
+        }
+
+        let nodes = $(templateHtml)
+      
+        nodes.each((index, node)=>{
+            if(!node.tagName){
+              return
+            }
+            let tagName = node.tagName.toLowerCase();
+            if(tagName == 'template' || (tagName == 'script' && node.type == 'text/html')){
+                let name = node.id.toLowerCase().replace('-template','');
+                this.checkTemplateLoaded.set(name,node);    
+            }
+            this.root.append(node)
+        })      
     }
 
     async loadTemplate(templateNames, ppath='') {
         let that = this
         let conf = that.conf;
         const promises = templateNames.map(item => {
-            if(that.checkTemplateLoaded.get(item)){
+            if(!item){
+                return Promise.resolve();
+            }
+            var checkedName = item  
+            if(item.indexOf('/') != -1){
+                checkedName = item.split('/').pop()
+            }
+            if(that.checkTemplateLoaded.get(checkedName)){
                 return Promise.resolve();
             }
             let parentPath = conf.path.tpl;
@@ -1417,19 +1657,7 @@ class AppManager{
                     url:filePath, 
                     dataType:'html'
                 }).then(templateHtml => {
-                    templateHtml = templateHtml.replace(/>\s+</g, '><').replace(/>\s+{/g, '>{').replace(/}\s+</g, '}<');
-                    // 用原生方法将模板添加到body
-                    let nodes = $(templateHtml).filter(function () {
-                        return this.nodeType === 1;
-                    });
-                    nodes.appendTo(that.root);
-                    nodes.each((index, node)=>{
-                        let tagName = node.tagName.toLowerCase();
-                        if(tagName == 'template' || (tagName == 'script' && node.type == 'text/html')){
-                            let name = node.id.toLowerCase().replace('-template','');
-                            that.checkTemplateLoaded.set(name,node);    
-                        }
-                    })
+                    that.parseTemplate(templateHtml)
                     resolve()
                 }).catch(error => {
                     console.error(`加载模板 ${item} 失败:`, error);

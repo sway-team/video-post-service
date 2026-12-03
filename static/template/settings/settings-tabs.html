@@ -1,0 +1,22 @@
+<style>
+.s-tabs-bar { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.s-tab {
+    display: inline-flex; align-items: center; gap: 8px;
+    height: 40px; padding: 0 16px; border-radius: 12px; border: 1px solid #e5e5e0;
+    background: #fff; color: #62625b; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.s-tab.active { background: #fdf0f1; border-color: #f5c9cd; color: #e60023; }
+.s-tab-count { font-size: 12px; color: #91918c; }
+.s-tab.active .s-tab-count { color: #e60023; }
+</style>
+<template id="settings-tabs-template">
+    <div class="s-tabs-bar" id="settings-tabs-bar">
+        {{if hasTabs}}
+            {{each tabs}}
+                <button class="s-tab {{$value.active_class}}" data-cat="{{$value.key}}">
+                    {{$value.name}}<span class="s-tab-count">{{$value.count}}</span>
+                </button>
+            {{/each}}
+        {{/if}}
+    </div>
+</template>

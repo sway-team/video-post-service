@@ -110,12 +110,8 @@ $(function() {
             }, 300);
         });
 
-        // 模态框背景点击关闭
-        $(document).on('click', '.modal-overlay', function(e) {
-            if (e.target === this) {
-                $(this).removeClass('show');
-            }
-        });
+        // 模态框背景点击关闭（防拖动/选中文字误关）
+        AppManager.bindOverlayClose('.modal-overlay');
 
         // 文本素材选择变化
         $(document).on('change', '#text-source', function() {
@@ -287,7 +283,7 @@ $(function() {
                 // 跳转到详情页
                 window.location.href = `/app/script-detail?id=${result.data.id}`;
             } else {
-                window.app?.ui?.error?.(result.message || '生成失败');
+                window.app?.ui?.error?.(result.msg || '生成失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();
@@ -322,7 +318,7 @@ $(function() {
                 window.app?.ui?.success?.('删除成功');
                 loadScripts();
             } else {
-                window.app?.ui?.error?.(result.message || '删除失败');
+                window.app?.ui?.error?.(result.msg || '删除失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();

@@ -1,0 +1,94 @@
+<style>
+.s-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    z-index: 2000; align-items: center; justify-content: center;
+}
+.s-overlay.show { display: flex; }
+.s-dialog {
+    width: 520px; max-width: 94vw; max-height: 88vh; overflow-y: auto;
+    background: #fff; border-radius: 20px; padding: 24px;
+}
+.s-dialog h3 { font-size: 17px; margin-bottom: 6px; }
+.s-dialog .s-sub { font-size: 13px; color: #91918c; margin-bottom: 16px; line-height: 1.6; }
+.s-field { margin-bottom: 12px; }
+.s-field label { display: block; font-size: 13px; color: #62625b; margin-bottom: 6px; }
+.s-field .req { color: #e60023; }
+.s-input {
+    width: 100%; height: 40px; padding: 0 12px; border: 1px solid #e5e5e0; border-radius: 12px;
+    font-size: 14px; outline: none; background: #fff;
+}
+.s-input:focus { border-color: #e60023; }
+textarea.s-input { height: 84px; padding: 10px 12px; resize: vertical; line-height: 1.6; }
+.s-field-row { display: flex; gap: 12px; }
+.s-field-row .s-field { flex: 1; }
+.s-provider-hint {
+    background: #f6f6f3; border-radius: 12px; padding: 10px 12px; font-size: 12px;
+    color: #62625b; line-height: 1.7; margin-bottom: 12px;
+}
+.s-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.s-dialog-actions button {
+    height: 38px; padding: 0 18px; border-radius: 12px; border: none; cursor: pointer; font-size: 14px;
+}
+.s-dialog-actions .ok { background: #e60023; color: #fff; font-weight: 600; }
+.s-dialog-actions .cancel { background: #f6f6f3; color: #211922; }
+</style>
+<template id="settings-modal-template">
+    <div id="settings-modals">
+        <div class="s-overlay" id="settings-modal">
+            <div class="s-dialog">
+                <h3 id="sm-title">添加模型</h3>
+                <div class="s-sub" id="sm-sub">按供应商模板填好后，可在生成时选择</div>
+
+                <div class="s-provider-hint" id="sm-provider-hint"></div>
+
+                <div class="s-field">
+                    <label>供应商 <span class="req">*</span></label>
+                    <select class="s-input" id="sm-provider"></select>
+                </div>
+
+                <div class="s-field">
+                    <label>显示名称</label>
+                    <input class="s-input" id="sm-name" placeholder="如：本机 Ollama Qwen3" />
+                </div>
+
+                <div class="s-field">
+                    <label>API 地址 <span class="req">*</span></label>
+                    <input class="s-input" id="sm-base-url" placeholder="http://127.0.0.1:11434/v1" />
+                </div>
+
+                <div class="s-field">
+                    <label>API Key</label>
+                    <input class="s-input" id="sm-api-key" autocomplete="off" />
+                    <div class="s-sub" id="sm-key-hint" style="margin:6px 0 0"></div>
+                </div>
+
+                <div class="s-field">
+                    <label>模型名 / 部署 ID <span class="req">*</span></label>
+                    <input class="s-input" id="sm-model" placeholder="qwen3:8b / ep-xxxx / sd_xl_base_1.0.safetensors" />
+                </div>
+
+                <div class="s-field">
+                    <label>附加参数（JSON，可留空）</label>
+                    <textarea class="s-input" id="sm-extra" placeholder='{"workflow": "workflows/flux_txt2img.json", "voice": "zh-CN-XiaoxiaoNeural"}'></textarea>
+                    <div class="s-sub" style="margin:6px 0 0">ComfyUI 可填 workflow 路径；TTS 可填 voice；其它按服务要求</div>
+                </div>
+
+                <div class="s-field">
+                    <label>备注</label>
+                    <input class="s-input" id="sm-note" placeholder="可选" />
+                </div>
+
+                <div class="s-field">
+                    <label style="display:flex;align-items:center;gap:8px">
+                        <input type="checkbox" id="sm-enabled" checked> 启用（停用后不会出现在生成页的模型列表）
+                    </label>
+                </div>
+
+                <div class="s-dialog-actions">
+                    <button class="cancel" data-close="settings-modal">取消</button>
+                    <button class="ok" id="sm-submit">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

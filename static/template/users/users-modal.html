@@ -1,0 +1,67 @@
+<style>
+.u-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+    z-index: 2000; align-items: center; justify-content: center;
+}
+.u-overlay.show { display: flex; }
+.u-dialog {
+    width: 420px; max-width: 92vw; background: #fff; border-radius: 20px; padding: 24px;
+}
+.u-dialog h3 { font-size: 17px; margin-bottom: 6px; }
+.u-dialog .u-sub { font-size: 13px; color: #91918c; margin-bottom: 16px; }
+.u-field { margin-bottom: 12px; }
+.u-field label { display: block; font-size: 13px; color: #62625b; margin-bottom: 6px; }
+.u-input {
+    width: 100%; height: 40px; padding: 0 12px; border: 1px solid #e5e5e0; border-radius: 12px;
+    font-size: 14px; outline: none;
+}
+.u-input:focus { border-color: #e60023; }
+.u-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+.u-dialog-actions button {
+    height: 38px; padding: 0 18px; border-radius: 12px; border: none; cursor: pointer; font-size: 14px;
+}
+.u-dialog-actions .ok { background: #e60023; color: #fff; font-weight: 600; }
+.u-dialog-actions .cancel { background: #f6f6f3; color: #211922; }
+</style>
+<template id="users-modal-template">
+    <div id="users-modals">
+        <!-- 调整额度 -->
+        <div class="u-overlay" id="token-modal">
+            <div class="u-dialog">
+                <h3>调整 token 额度</h3>
+                <div class="u-sub" id="token-modal-sub"></div>
+                <div class="u-field">
+                    <label>数量（正数充值，负数扣减）</label>
+                    <input class="u-input" id="token-amount" type="number" placeholder="例如 1000 或 -200" />
+                </div>
+                <div class="u-field">
+                    <label>备注</label>
+                    <input class="u-input" id="token-reason" placeholder="管理员调整" />
+                </div>
+                <div class="u-dialog-actions">
+                    <button class="cancel" data-close="token-modal">取消</button>
+                    <button class="ok" id="token-submit">确认</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 开通会员 -->
+        <div class="u-overlay" id="member-modal">
+            <div class="u-dialog">
+                <h3>开通会员</h3>
+                <div class="u-sub" id="member-modal-sub"></div>
+                <div class="u-field">
+                    <label>套餐</label>
+                    <select class="u-input" id="member-plan">
+                        <option value="monthly">月费（30 天）</option>
+                        <option value="yearly">年费（365 天）</option>
+                    </select>
+                </div>
+                <div class="u-dialog-actions">
+                    <button class="cancel" data-close="member-modal">取消</button>
+                    <button class="ok" id="member-submit">确认开通</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</template>

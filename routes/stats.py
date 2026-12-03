@@ -15,7 +15,7 @@ from flask import Blueprint, request
 from services import json_ret
 
 from models import db, DistributeTask, VideoStats, Video, PlatformAccount, PlatformVideo
-from routes.auth import get_current_user
+from routes.auth import require_login, get_current_user
 
 stats_bp = Blueprint('stats', __name__)
 
@@ -49,11 +49,10 @@ def get_stats():
 
 
 @stats_bp.route('/overview', methods=['GET'])
+@require_login
 def get_overview():
     """获取数据概览"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     # 从 PlatformVideo 表获取统计数据（由插件回传）
     videos = PlatformVideo.query.filter_by(user_id=user.id).all()
@@ -80,11 +79,10 @@ def get_overview():
 
 
 @stats_bp.route('/platform', methods=['GET'])
+@require_login
 def get_platform_stats_route():
     """获取各平台数据对比"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     platforms = ['xiaohongshu', 'douyin', 'bilibili', 'weibo', 'weixin']
     platform_stats = []
@@ -105,11 +103,10 @@ def get_platform_stats_route():
 
 
 @stats_bp.route('/videos', methods=['GET'])
+@require_login
 def get_video_list():
     """获取平台视频列表（由插件同步的数据）"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     platform = request.args.get('platform')
     page = request.args.get('page', 1, type=int)
@@ -128,6 +125,7 @@ def get_video_list():
 
 
 @stats_bp.route('/sync/<platform>', methods=['POST'])
+@require_login
 def sync_platform(platform):
     """
     同步指定平台的视频数据
@@ -135,9 +133,7 @@ def sync_platform(platform):
     注意：后端不再主动获取平台数据
     数据需要通过 Chrome 插件同步，调用 /api/plugin/video/sync 接口
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     return json_ret(0, msg='请使用 Chrome 插件同步数据', data={
         'hint': '在插件中点击「同步数据」按钮，数据会自动回传到管理后台',
@@ -146,6 +142,7 @@ def sync_platform(platform):
 
 
 @stats_bp.route('/sync-all', methods=['POST'])
+@require_login
 def sync_all():
     """
     同步所有已绑定平台的数据
@@ -153,9 +150,7 @@ def sync_all():
     注意：后端不再主动获取平台数据
     数据需要通过 Chrome 插件同步
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     return json_ret(0, msg='请使用 Chrome 插件同步数据', data={
         'hint': '在插件中点击「同步数据」按钮，数据会自动回传到管理后台',
@@ -164,11 +159,10 @@ def sync_all():
 
 
 @stats_bp.route('/trend', methods=['GET'])
+@require_login
 def get_trend():
     """获取数据趋势"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     days = request.args.get('days', 7, type=int)
     
@@ -199,11 +193,10 @@ def get_trend():
 
 
 @stats_bp.route('/task/<int:task_id>', methods=['GET'])
+@require_login
 def get_task_stats(task_id):
     """获取单个任务的统计数据"""
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     if not task:

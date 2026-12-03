@@ -7,7 +7,47 @@ from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from utils import load_json_dict, load_json_list
+
 db = SQLAlchemy()
+
+
+class ModelConfig(db.Model):
+    """模型配置：用户自己配置的可用模型（云端 API / 本地服务）"""
+    __tablename__ = 'model_configs'
+
+    CATEGORIES = ('text', 'image', 'audio', 'video')
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    category = db.Column(db.String(20), nullable=False, index=True)  # text/image/audio/video
+    provider = db.Column(db.String(40), nullable=False)              # 见 services/model_providers.py
+    name = db.Column(db.String(100), nullable=False)                 # 展示名，如「本机 Ollama Qwen」
+    base_url = db.Column(db.String(300))                             # API 地址
+    api_key = db.Column(db.String(500))                              # 云端密钥；本地可留空
+    model_name = db.Column(db.String(200))                           # 模型名 / 部署 ID
+    extra = db.Column(db.Text)                                       # JSON：工作流、目录等附加参数
+    enabled = db.Column(db.Boolean, default=True)
+    is_default = db.Column(db.Boolean, default=False)                # 同分类默认模型
+    sort_order = db.Column(db.Integer, default=0)
+    note = db.Column(db.String(500))
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+    updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+    def extra_dict(self):
+        return load_json_dict(self.extra)
+
+    def to_dict(self):
+        data = to_dict_from_db(self)
+        data['api_key'] = '****' if self.api_key else ''
+        data['api_key_set'] = bool(self.api_key)
+        data.update({
+            'category_name': {'text': '文本生成', 'image': '图片生成',
+                              'audio': '音频生成', 'video': '视频生成'}.get(self.category, self.category),
+            'extra': self.extra_dict(),
+        })
+        return data
+
 
 def to_dict_from_db(instance):
     """通用的SQLAlchemy模型转字典方法"""
@@ -38,6 +78,12 @@ class User(db.Model):
     avatar = db.Column(db.String(500))
     wechat_openid = db.Column(db.String(100), unique=True, nullable=True)
     user_type = db.Column(db.String(20), default='personal')  # personal/organization
+    role = db.Column(db.String(20), default='user')  # user/admin
+    token_balance = db.Column(db.Integer, default=0)  # 可用 token 余额
+    token_used = db.Column(db.Integer, default=0)  # 累计消耗
+    membership_level = db.Column(db.String(20), default='free')  # free/monthly/yearly
+    membership_expire_at = db.Column(db.DateTime, nullable=True)
+    last_login_at = db.Column(db.DateTime, nullable=True)
     storage_quota = db.Column(db.BigInteger, default=10737418240)  # 10GB默认存储空间
     storage_used = db.Column(db.BigInteger, default=0)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
@@ -55,12 +101,67 @@ class User(db.Model):
         if not self.password_hash:
             return False
         return check_password_hash(self.password_hash, password)
+
+    @property
+    def is_admin(self):
+        return (self.role or 'user') == 'admin'
+
+    @property
+    def membership_active(self):
+        """会员是否在有效期内"""
+        if (self.membership_level or 'free') == 'free':
+            return False
+        if not self.membership_expire_at:
+            return False
+        return self.membership_expire_at > datetime.utcnow()
     
     def to_dict(self):
         data = to_dict_from_db(self)
         # 移除密码字段
         data.pop('password_hash', None)
+        data['is_admin'] = self.is_admin
+        data['membership_active'] = self.membership_active
         return data
+
+
+class TokenLog(db.Model):
+    """token 流水表：充值/消耗/赠送/退款都记一条
+
+    kind: grant / consume / refund / adjust
+    """
+    __tablename__ = 'token_logs'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    kind = db.Column(db.String(20), nullable=False)
+    amount = db.Column(db.Integer, nullable=False)  # 正数增加，负数消耗
+    balance_after = db.Column(db.Integer, default=0)
+    reason = db.Column(db.String(200))
+    ref_type = db.Column(db.String(40))  # text / image / audio / script / order
+    ref_id = db.Column(db.Integer)
+    operator_id = db.Column(db.Integer)  # 管理员操作时记录操作人
+    created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+    def to_dict(self):
+        return to_dict_from_db(self)
+
+
+class MembershipOrder(db.Model):
+    """会员订单表（SaaS 上线后接支付用，目前管理员手工开通也走这里）"""
+    __tablename__ = 'membership_orders'
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id'), nullable=False, index=True)
+    order_no = db.Column(db.String(64), unique=True)
+    plan = db.Column(db.String(20), nullable=False)  # monthly / yearly / token_pack
+    amount_cny = db.Column(db.Numeric(10, 2), default=0)
+    tokens = db.Column(db.Integer, default=0)
+    status = db.Column(db.String(20), default='pending')  # pending/paid/cancelled
+    paid_at = db.Column(db.DateTime, nullable=True)
+    created_at = db.Column(db.DateTime, default=datetime.utcnow)
+
+    def to_dict(self):
+        return to_dict_from_db(self)
 
 
 class Media(db.Model):
@@ -141,7 +242,7 @@ class Media(db.Model):
             'file_url':file_url,
             'mime_type':mime_type,
             'media_type_name': self.get_media_type_name(),
-            'tags': json.loads(self.tags) if self.tags else []
+            'tags': load_json_list(self.tags)
         })
 
         return data
@@ -217,6 +318,11 @@ class TextMedia(db.Model):
     word_count = db.Column(db.Integer, default=0)  # 字数统计
     status = db.Column(db.String(20), default='draft')  # draft/published/archived
     source_type = db.Column(db.String(20), default='manual')  # manual/ai/import 来源类型
+
+    # AI 生成留痕：原始提示词、思考过程、生成参数（JSON）
+    ai_prompt = db.Column(db.Text)     # 用户最初填写的提示词（主题/素材 + 额外要求），可修改，重新生成用它
+    ai_reasoning = db.Column(db.Text)  # 模型思考过程（reasoning_content）
+    ai_meta = db.Column(db.Text)       # JSON: topic/extra/style/platform/word_limit/model_id/model_name
     
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
@@ -229,7 +335,7 @@ class TextMedia(db.Model):
         data = to_dict_from_db(self)
         data.update({
             'folder_name': self.folder.name if self.folder else None,
-            'tags': json.loads(self.tags) if self.tags else []
+            'tags': load_json_list(self.tags)
         })
 
         return data
@@ -289,8 +395,8 @@ class Draft(db.Model):
         import json
         data = to_dict_from_db(self)
         data.update({
-            'tags': json.loads(self.tags) if self.tags else [],
-            'platforms': json.loads(self.platforms) if self.platforms else []
+            'tags': load_json_list(self.tags),
+            'platforms': load_json_list(self.platforms)
         })
         return data
 
@@ -621,7 +727,7 @@ class DistributeTask(db.Model):
         data.update({
             'media': media_data,  # 完整的素材信息
             'media_title': self.media.title if self.media else None,
-            'tags': json.loads(self.tags) if self.tags else [],
+            'tags': load_json_list(self.tags),
             'status_text': self.get_status_text()
         })
         return data
@@ -785,3 +891,4 @@ class PlatformVideo(db.Model):
             'pending': '待选择平台'
         }
         return names.get(self.platform, self.platform)
+

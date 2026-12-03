@@ -94,12 +94,8 @@ $(function() {
             }
         });
 
-        // 模态框背景点击关闭
-        $(document).on('click', '.modal-overlay', function(e) {
-            if (e.target === this) {
-                $(this).removeClass('show');
-            }
-        });
+        // 模态框背景点击关闭（防拖动/选中文字误关）
+        AppManager.bindOverlayClose('.modal-overlay');
     }
 
     // 加载剧本详情
@@ -355,7 +351,7 @@ $(function() {
                 window.app?.ui?.success?.(state.selectedCharacterId ? '保存成功' : '角色添加成功');
                 loadScript();
             } else {
-                window.app?.ui?.error?.(result.message || '保存失败');
+                window.app?.ui?.error?.(result.msg || '保存失败');
             }
         } catch (error) {
             console.error('保存失败:', error);
@@ -393,7 +389,7 @@ $(function() {
                 window.app?.ui?.success?.('剧本重新生成成功');
                 loadScript();
             } else {
-                window.app?.ui?.error?.(result.message || '生成失败');
+                window.app?.ui?.error?.(result.msg || '生成失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();
@@ -420,7 +416,7 @@ $(function() {
                 window.app?.ui?.success?.('音频生成已启动');
                 loadScript();
             } else {
-                window.app?.ui?.error?.(result.message || '生成失败');
+                window.app?.ui?.error?.(result.msg || '生成失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();

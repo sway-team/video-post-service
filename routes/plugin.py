@@ -20,7 +20,7 @@ from services import json_ret
 import logging
 
 from models import db, DistributeTask, PlatformVideo, PlatformAccount, TaskLog
-from routes.auth import get_current_user
+from routes.auth import require_login, get_current_user
 
 logger = logging.getLogger(__name__)
 
@@ -29,6 +29,7 @@ plugin_bp = Blueprint('plugin', __name__)
 # ==================== 任务回传 ====================
 
 @plugin_bp.route('/task/report', methods=['POST'])
+@require_login
 def report_task_result():
     """
     插件回传任务执行结果
@@ -46,9 +47,7 @@ def report_task_result():
         "published_at": "2024-01-01T12:00:00"  # 发布时间
     }
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json()
     task_id = data.get('task_id')
@@ -120,6 +119,7 @@ def report_task_result():
     return json_ret(0, '数据已记录', {'item_id': platform_video.id})
 
 @plugin_bp.route('/video/sync', methods=['POST'])
+@require_login
 def sync_video_data():
     """
     插件同步平台视频数据（播放量、点赞等）- 兼容旧接口
@@ -143,9 +143,7 @@ def sync_video_data():
         ]
     }
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json()
     platform = data.get('platform')
@@ -219,6 +217,7 @@ def sync_video_data():
 # ==================== 账号状态 ====================
 
 @plugin_bp.route('/account/sync', methods=['POST'])
+@require_login
 def report_account_status():
     """
     插件上报平台账号登录状态
@@ -241,9 +240,7 @@ def report_account_status():
         "raw_data": {...}            # 原始数据（可选）
     }
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     data = request.get_json()
     platform = data.get('platform')
@@ -287,15 +284,14 @@ def report_account_status():
 # ==================== 任务同步 ====================
 
 @plugin_bp.route('/tasks/sync', methods=['GET'])
+@require_login
 def get_pending_tasks():
     """
     获取待执行的分发任务列表（供插件拉取）
     
     插件可以定期调用此接口获取待执行的任务
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     platform = request.args.get('platform')
     
@@ -313,13 +309,12 @@ def get_pending_tasks():
 
 
 @plugin_bp.route('/task/<int:task_id>/claim', methods=['POST'])
+@require_login
 def claim_task(task_id):
     """
     插件认领任务（表示正在处理）
     """
-    user = get_current_user()
-    if not user:
-        return json_ret(13)
+    user = request.current_user
     
     task = DistributeTask.query.filter_by(id=task_id, user_id=user.id).first()
     

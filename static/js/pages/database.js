@@ -63,12 +63,8 @@ $(function() {
         $(document).on('click', '#btn-close-drop, #btn-cancel-drop', hideDropModal);
         $(document).on('click', '#btn-confirm-drop', dropTable);
 
-        // 模态框点击背景关闭
-        $(document).on('click', '.modal-overlay', function(e) {
-            if (e.target === this) {
-                $(this).removeClass('show');
-            }
-        });
+        // 模态框点击背景关闭（防拖动/选中文字误关）
+        AppManager.bindOverlayClose('.modal-overlay');
 
         // 键盘快捷键
         $(document).on('keydown', function(e) {
@@ -241,7 +237,7 @@ $(function() {
                 window.app?.ui?.success?.('备份导出成功');
                 downloadFile(result.data.url, result.data.filename || 'backup.sql');
             } else {
-                window.app?.ui?.error?.(result.message || '备份导出失败');
+                window.app?.ui?.error?.(result.msg || '备份导出失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();
@@ -278,7 +274,7 @@ $(function() {
                 loadTables();
                 loadStats();
             } else {
-                window.app?.ui?.error?.(result.message || '清空失败');
+                window.app?.ui?.error?.(result.msg || '清空失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();
@@ -317,7 +313,7 @@ $(function() {
                 loadStats();
                 clearQuery();
             } else {
-                window.app?.ui?.error?.(result.message || '删除失败');
+                window.app?.ui?.error?.(result.msg || '删除失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();

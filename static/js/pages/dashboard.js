@@ -153,7 +153,8 @@ $(function() {
             
             // 使用 reloadById 刷新模块
             app.reloadById('recent-tasks', {
-                data: formattedTasks
+                data: formattedTasks,
+                hasTasks: formattedTasks.length > 0
             });
         }).catch(function(error) {
             console.error('加载最近任务失败:', error);

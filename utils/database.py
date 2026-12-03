@@ -3,6 +3,7 @@
 """
 import os
 import sqlite3
+import tempfile
 from datetime import datetime
 from flask import current_app
 
@@ -189,24 +190,14 @@ def get_table_structure(table_name):
 
 def backup_database(filename=''):
     """备份数据库"""
-    import io
-    
     db_path = get_db_path()
-    
-    # 生成默认文件名
-    if not filename:
-        if not filename.endswith('.sql'):
-            filename += '.sql'
-    else:
-        if not filename.endswith('.sql'):
-            filename += '.sql'
-    
+
+    # 生成文件名：未指定时用时间戳，指定时补 .sql 后缀
     timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
     if not filename:
         filename = f'backup_{timestamp}.sql'
-    else:
-        # 使用用户指定的文件名
-        pass
+    elif not filename.endswith('.sql'):
+        filename += '.sql'
 
     # 创建临时文件存储备份
     temp_dir = tempfile.gettempdir()

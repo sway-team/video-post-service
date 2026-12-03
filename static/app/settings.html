@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>模型设置 - 视频分发工具</title>
+    <link href="/static/css/appmanager-dialog.css" rel="stylesheet">
+    <link href="/static/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background-color: #f6f6f3;
+            color: #211922;
+        }
+        .main-content { margin-left: 256px; min-height: 100vh; }
+        .page-content { padding: 32px; }
+        @media (max-width: 768px) {
+            .main-content { margin-left: 0; }
+            .page-content { padding: 16px; }
+        }
+    </style>
+</head>
+<body>
+    <sidebar class="app_element"></sidebar>
+
+    <main class="main-content">
+        <header class="app_element" data-init-data="header"></header>
+        <div class="page-content">
+            <settings-tabs data-id="settings-tabs" class="app_element" data-path="settings"></settings-tabs>
+            <settings-list data-id="settings-list" class="app_element" data-path="settings"></settings-list>
+        </div>
+    </main>
+
+    <settings-modal data-id="settings-modal" class="app_element" data-path="settings"></settings-modal>
+
+    <script src="/static/js/comp/jquery-3.7.1.min.js"></script>
+    <script src="/static/js/comp/art-template-web-4.13.2.js"></script>
+    <script src="/static/js/comp/jquery.appmanager.js"></script>
+    <script src="/static/js/comp/common.js"></script>
+    <script src="/static/js/pages/settings.js"></script>
+</body>
+</html>

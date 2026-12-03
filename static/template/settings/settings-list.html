@@ -1,0 +1,67 @@
+<style>
+.s-panel { background: #fff; border-radius: 20px; padding: 20px; }
+.s-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 16px; flex-wrap: wrap; }
+.s-hint { flex: 1; min-width: 200px; color: #91918c; font-size: 13px; line-height: 1.6; }
+.s-btn {
+    height: 40px; padding: 0 16px; border: none; border-radius: 12px;
+    background: #e60023; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer;
+}
+.s-btn.ghost { background: #f6f6f3; color: #211922; }
+.s-btn.mini { height: 28px; padding: 0 10px; font-size: 12px; border-radius: 8px; }
+.s-card {
+    border: 1px solid #f0f0ea; border-radius: 16px; padding: 16px; margin-bottom: 12px;
+    display: flex; gap: 16px; align-items: flex-start; flex-wrap: wrap;
+}
+.s-card-main { flex: 1; min-width: 260px; }
+.s-card-title { font-size: 15px; font-weight: 700; margin-bottom: 6px; display: flex; gap: 8px; align-items: center; }
+.s-tag { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 12px; font-weight: 500; }
+.s-tag.default { background: #fdf0f1; color: #e60023; }
+.s-tag.enabled { background: rgba(0,150,90,.12); color: #0a7a4d; }
+.s-tag.disabled { background: #f6f6f3; color: #91918c; }
+.s-meta { font-size: 13px; color: #62625b; line-height: 1.8; word-break: break-all; }
+.s-meta b { color: #211922; font-weight: 600; }
+.s-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.s-empty { padding: 48px 0; text-align: center; color: #91918c; line-height: 1.9; }
+.s-empty b { color: #211922; }
+</style>
+<template id="settings-list-template">
+    <div class="s-panel">
+        <div class="s-toolbar">
+            <div class="s-hint" id="settings-cat-hint">{{catHint}}</div>
+            <button class="s-btn ghost" id="settings-refresh">刷新</button>
+            <button class="s-btn" id="settings-add">+ 添加{{catName}}模型</button>
+        </div>
+
+        {{if hasModels}}
+            {{each models}}
+                <div class="s-card">
+                    <div class="s-card-main">
+                        <div class="s-card-title">
+                            {{$value.name}}
+                            {{if $value.is_default}}<span class="s-tag default">默认</span>{{/if}}
+                            <span class="s-tag {{$value.status_class}}">{{$value.status_text}}</span>
+                        </div>
+                        <div class="s-meta">
+                            供应商：<b>{{$value.provider_name}}</b>　模型：<b>{{$value.model_text}}</b><br>
+                            地址：{{$value.base_url}}<br>
+                            {{if $value.note}}备注：{{$value.note}}{{/if}}
+                        </div>
+                    </div>
+                    <div class="s-actions">
+                        <button class="s-btn mini ghost" data-act="test" data-id="{{$value.id}}">测试</button>
+                        {{if $value.show_default_btn}}
+                            <button class="s-btn mini ghost" data-act="default" data-id="{{$value.id}}">设为默认</button>
+                        {{/if}}
+                        <button class="s-btn mini ghost" data-act="edit" data-id="{{$value.id}}">编辑</button>
+                        <button class="s-btn mini" data-act="delete" data-id="{{$value.id}}">删除</button>
+                    </div>
+                </div>
+            {{/each}}
+        {{else}}
+            <div class="s-empty">
+                还没有配置<b>{{catName}}</b>模型<br>
+                点右上角「添加{{catName}}模型」开始配置
+            </div>
+        {{/if}}
+    </div>
+</template>
