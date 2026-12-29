@@ -51,13 +51,17 @@ vim .env
 - `MAX_CONTENT_LENGTH_MB`: 最大上传文件大小（MB）
 
 #### 统一生成服务配置
-统一入口 `/api/generate`，把「文案 / 图片 / 音频」三类生成能力收敛到同一套任务模型（`generation_tasks` 表）。
+统一入口 `/api/generate`，把「文案 / 图片 / 音频 / 视频」四类生成能力收敛到同一套任务模型（`generation_tasks` 表）。模型选择优先级：请求里的 `model_id` → 该分类在后台设置的默认模型 → 环境变量内置默认值。
 
 - `COMFY_BASE_URL`: ComfyUI 地址，默认 `http://127.0.0.1:8188`
 - `COMFY_IMAGE_WORKFLOW`: 图片工作流（API 格式 JSON），默认 `workflows/flux_txt2img.json`
 - `COMFY_TIMEOUT`: 单个 ComfyUI 任务超时（秒），默认 900
-- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`: 文案生成所用 OpenAI 兼容接口，默认指向本地 Ollama
-- `TTS_BASE_URL` / `TTS_API_KEY` / `TTS_MODEL` / `TTS_VOICE`: 音频生成所用 OpenAI 兼容 TTS 接口，留空则音频生成不可用
+- `LLM_BASE_URL` / `LLM_API_KEY` / `LLM_MODEL`: 文案和剧本生成所用 OpenAI 兼容接口，默认指向本地 Ollama；模型名必须是服务端已加载的模型
+- `TTS_BASE_URL` / `TTS_API_KEY` / `TTS_MODEL` / `TTS_VOICE`: OpenAI 兼容 TTS 接口；`TTS_BASE_URL` 留空且本机安装 `edge-tts` 时，自动回退到本机 edge-tts 中文音色
+- Qwen3-TTS 本机模型：`QWEN_TTS_MODELS_DIR` 指定模型目录（默认 `models/qwen3-tts`，兜底读取旧 QwenVoice `models` 目录）；`QWEN_TTS_PYTHON` 指定带 MLX 运行时的 Python；`QWEN_TTS_PORT` 是本地 sidecar 端口，默认 5082
+- 视频：当前不调用外部视频模型，默认走本地 `webtemplate` 供应商，生成网页模板 + Canvas 动画工程和浏览器预览；MP4 渲染后续接入
+
+> 说明：这里的 Qwen3-TTS 是 1.7B MLX 语音合成模型，不是文本 LLM。项目通过独立 sidecar 调用本机 MLX 运行时，不启动 QwenVoice 桌面 App；音色分 `design`（文字描述设计）、`clone`（参考音频克隆）、`custom`（已注册音色）三类。若要接入 IndexTTS / CosyVoice / GPT-SoVITS / Kokoro 等，仍可使用兼容 `/audio/speech` 的 OpenAI TTS 服务。
 
 > 生成文件存储：OSS 可用时上传云端；未配置/上传失败时自动回退到本地 `uploads/<user_id>/<media_type>/` 目录，并通过 `/api/medias/:id/file` 读取，本地开箱即用无需 OSS 密钥。
 
@@ -65,10 +69,17 @@ vim .env
 
 | 方法 | 路径 | 说明 |
 |------|------|------|
-| GET | /api/generate/config | 探测三类能力的可用状态 |
+| GET | /api/generate/config | 探测文本、图片、音频、视频能力和默认模型状态 |
 | POST | /api/generate/text | 文案生成（同步，可写入文本素材库） |
-| POST | /api/generate/image | 图片生成（异步任务） |
-| POST | /api/generate/audio | 文本转语音（同步，落素材库） |
+| POST | /api/generate/image | 图片生成（异步任务，ComfyUI） |
+| POST | /api/generate/audio | 文本转语音（同步，OpenAI 兼容 TTS、edge-tts 或本机 Qwen3-TTS，落素材库） |
+| GET | /api/scripts/voices/models | 本机 Qwen3-TTS 模型目录、运行时和 sidecar 状态 |
+| POST | /api/scripts/voices/design | 用文字描述创建 Qwen 设计音色 |
+| POST | /api/scripts/voices/clone | 上传参考音频创建 Qwen 克隆音色 |
+| POST | /api/scripts/voices/:voice_id/preview | 试听音色，支持情绪、情绪强度、语速参数 |
+| DELETE | /api/scripts/voices/:voice_id | 删除自建音色（系统预设不可删除） |
+| POST | /api/generate/video | 根据剧本 ID 或文本生成网页模板 Canvas 动画工程 |
+| GET | /api/generate/video/:id/preview | 查看视频动画的 Canvas 浏览器预览页 |
 | GET | /api/generate/tasks | 生成任务列表 |
 | GET | /api/generate/tasks/:id | 任务详情（含进度） |
 | POST | /api/generate/tasks/:id/retry | 重试失败的图片任务 |

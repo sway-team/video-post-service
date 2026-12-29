@@ -33,7 +33,7 @@ D:\Sites\video-post-service\
 │   ├── medias.py              # 素材（含文件夹、上传、文件读取）
 │   ├── text_medias.py         # 文本素材（含文件夹）
 │   ├── scripts.py             # 剧本、角色、配音、音频任务
-│   ├── generate.py            # 统一生成入口：文案/图片/音频（视频预留），按 model_id 选模型
+│   ├── generate.py            # 统一生成入口：文案/图片/音频/网页模板视频，按默认模型或 model_id 选模型
 │   ├── models.py              # 模型配置（ModelConfig CRUD + 供应商目录/测试连接/下拉选项）
 │   ├── tasks.py               # 分发任务
 │   ├── plugin.py              # 浏览器插件对接
@@ -46,8 +46,13 @@ D:\Sites\video-post-service\
 │   ├── text_generator.py      # 文案生成（OpenAI 兼容 LLM）
 │   ├── script_generator.py    # 剧本生成（LLM）
 │   ├── comfy_client.py        # ComfyUI 客户端（图片/视频工作流）
-│   ├── model_providers.py     # 模型供应商目录（云端/本地）+ 连接测试、默认字段模板
-│   ├── audio_generator.py     # TTS 音频生成
+│   ├── model_providers.py     # 模型供应商目录（云端/本地 edge-tts/Qwen3-TTS/网页模板）+ 连接测试
+│   ├── model_choice.py        # 模型选择：model_id → 分类默认模型 → 环境变量默认值
+│   ├── media_store.py         # 生成素材统一落库：OSS 上传或本地 uploads 回退
+│   ├── audio_generator.py      # OpenAI 兼容 TTS、edge-tts 或本机 Qwen3-TTS 音频生成
+│   ├── qwen_tts.py            # Qwen3-TTS sidecar 客户端与模型状态探测
+│   ├── qwen_tts_sidecar.py    # 独立 MLX 语音合成进程，避免 Flask 环境直接依赖 mlx
+│   ├── video_template.py      # 剧本段落转 Canvas 动画工程 JSON + 预览 HTML
 │   ├── tts_service.py / voice_profiles.py
 │
 ├── utils/                     # 通用工具
@@ -60,7 +65,7 @@ D:\Sites\video-post-service\
 ├── static/
 │   ├── app/                   # 页面骨架（每页一个 html）
 │   │   ├── dashboard.html / medias.html / texts.html
-│   │   ├── scripts.html / script-detail.html / distribute.html
+│   │   ├── scripts.html / voices.html / script-detail.html / distribute.html
 │   │   ├── users.html         # 管理端：用户与额度
 │   │   ├── settings.html      # 模型设置（文本/图片/音频/视频四类）
 │   │   ├── database.html      # 管理端：数据库运维

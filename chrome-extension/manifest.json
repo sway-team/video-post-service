@@ -18,8 +18,7 @@
     "https://member.bilibili.com/*",
     "https://media.weibo.com/*",
     "https://channels.weixin.qq.com/*",
-    "http://localhost:5000/*",
-    "https://*.dev.coze.site/*",
+    "http://localhost:5078/*",
     "https://www.nowkey.net/*"
   ],
   "action": {

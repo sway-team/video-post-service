@@ -5,9 +5,21 @@
 **Chrome 插件 + 管理后台** 的视频分发解决方案。
 
 ### 核心原则
-- **后端只做「存储 + 管理」**：不直接调用平台 API
+- **后端只做「存储 + 管理 + 生成编排」**：不直接调用平台分发 API
 - **前端（插件）做「实际操作」**：在浏览器中执行分发和数据采集
 - **数据由插件回传**：发布结果和统计数据通过插件同步到后台
+
+### 当前生产流水线
+```
+文本素材 / 主题 → AI 文案 → 结构化剧本 → 角色配音 → 网页模板 Canvas 动画预览
+```
+
+- 文本、图片、音频、视频模型都可在后台按分类选择默认模型；请求传 `model_id` 时优先使用指定模型。
+- 文本和剧本走 OpenAI 兼容 LLM，可接 Ollama / LM Studio / 其他本地兼容服务。
+- 剧本库支持人工新建、人工编辑，也支持 AI 生成；AI 生成只是其中一个入口，不是新建剧本的唯一方式。
+- 音频支持 OpenAI 兼容 TTS、本机 edge-tts，以及本机 Qwen3-TTS MLX 模型；Qwen 音色可在「音色管理」里用文字描述设计，或上传参考音频克隆，并调整情绪、强度和语速。
+- 本地 `skills/audio-tts` Skill 通过 CLI 调用现有 TTS 服务并输出本地音频文件，可供其他 Agent 调用；后续如需标准 MCP 工具，可在 MCP 层包装同一脚本。
+- 视频当前不接外部视频模型，默认生成本地网页模板 + Canvas 动画工程和浏览器预览；MP4 渲染、自动分发和其他平台适配器是后续阶段。
 
 ## 架构说明
 
@@ -182,6 +194,17 @@ Authorization: Bearer <token>
   "account_id": "user_123"
 }
 ```
+
+## 生成接口说明
+
+| 方法 | 路径 | 说明 |
+|------|------|------|
+| GET | /api/generate/config | 查看文本、图片、音频、视频能力和默认模型状态 |
+| POST | /api/generate/text | 生成文案并可写入文本素材库 |
+| POST | /api/generate/image | 通过 ComfyUI 异步生成图片 |
+| POST | /api/generate/audio | 合成语音并保存到音频素材库 |
+| POST | /api/generate/video | 根据剧本 ID 或文本生成网页模板 Canvas 动画工程 |
+| GET | /api/generate/video/:id/preview | 打开 Canvas 动画预览页 |
 
 ## 注意事项
 
