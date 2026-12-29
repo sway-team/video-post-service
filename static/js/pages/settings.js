@@ -16,8 +16,8 @@ $(function () {
     var CATEGORY_HINTS = {
         text: '用于文案、标题、标签生成，走 OpenAI 兼容的 /chat/completions',
         image: '用于图片生成，本地走 ComfyUI 工作流，云端按服务商图像接口',
-        audio: '用于文本转语音，走 OpenAI 兼容的 /audio/speech',
-        video: '视频生成暂未接入调用链路，先把模型配置存好'
+        audio: '用于文本转语音，走 OpenAI 兼容的 /audio/speech；未配置服务时可用本机 edge-tts',
+        video: '当前使用本地网页模板 + Canvas 动画预览；可选 canvas-basic、canvas-podcast、canvas-title'
     };
 
     async function init() {
@@ -181,7 +181,11 @@ $(function () {
         var modelName = ($('#sm-model').val() || '').trim();
 
         if (!provider) { window.app.ui.error('请选择供应商'); return; }
-        if (!baseUrl) { window.app.ui.error('请填写 API 地址'); return; }
+
+        var p = currentProvider();
+        var localProvider = p && ['edge', 'template'].indexOf(p.protocol) >= 0;
+        if (!localProvider && !baseUrl) { window.app.ui.error('请填写 API 地址'); return; }
+        if (!modelName && p && p.model) modelName = p.model;
         if (!modelName) { window.app.ui.error('请填写模型名'); return; }
 
         var extraText = ($('#sm-extra').val() || '').trim();

@@ -1,26 +1,20 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-剧本生成服务 - 使用LLM生成故事剧本、书评广播等
+剧本生成服务 - 使用 OpenAI 兼容 LLM 生成故事剧本、书评广播等。
+
+文本供应商走 ModelConfig / 环境变量，不再绑定 Coze SDK 或固定模型。
 """
 import json
-from typing import Optional, Dict, List
+import re
+from typing import Dict
 
-# 尝试导入LLM SDK
-try:
-    from coze_coding_dev_sdk import LLMClient
-    from coze_coding_utils.runtime_ctx.context import new_context
-    from langchain_core.messages import SystemMessage, HumanMessage
-    LLM_AVAILABLE = True
-except ImportError:
-    LLM_AVAILABLE = False
-    print("Warning: LLM SDK not available, will use mock responses")
+from services.text_generator import TextGenerator
 
 
 class ScriptGenerator:
-    """剧本生成器"""
-    
-    # 剧本类型配置
+    """剧本生成器，底层复用 OpenAI 兼容文本生成器。"""
+
     SCRIPT_TYPES = {
         'story': {
             'name': '故事剧本',
@@ -39,17 +33,11 @@ class ScriptGenerator:
             'description': '适合科普内容、课程讲解、技能分享等，风格清晰易懂',
         }
     }
-    
-    def __init__(self):
-        if LLM_AVAILABLE:
-            ctx = new_context(method="script.generate")
-            self.client = LLMClient(ctx=ctx)
-        else:
-            self.client = None
-        self.model = "doubao-seed-1-8-251228"  # 使用平衡性能模型
-    
+
+    def __init__(self, base_url: str = None, api_key: str = None, model: str = None):
+        self.llm = TextGenerator(base_url=base_url, api_key=api_key, model=model)
+
     def _get_system_prompt(self, script_type: str) -> str:
-        """获取系统提示词"""
         base_prompt = """你是一位专业的剧本编剧，擅长将文本内容转换为适合音频播讲的剧本格式。
 
 你的任务是将用户提供的原始文本转换为结构化的剧本，包含：
@@ -58,8 +46,8 @@ class ScriptGenerator:
 3. 适当的情感标注
 4. 合理的段落划分
 
-请严格按照指定的JSON格式输出剧本内容。"""
-        
+请严格按照指定的JSON格式输出剧本内容，不要输出 markdown 代码块或额外解释。"""
+
         type_prompts = {
             'story': """
 故事剧本要求：
@@ -68,7 +56,6 @@ class ScriptGenerator:
 - 适当添加【音效】标记（如：[敲门声]、[脚步声]等）
 - 段落之间要有节奏感，适合朗读
 - 结尾要有总结或升华""",
-            
             'book_review': """
 书评广播要求：
 - 以主持人/评论员的口吻进行
@@ -76,7 +63,6 @@ class ScriptGenerator:
 - 语言亲切自然，像朋友聊天
 - 适当加入互动性问题
 - 结尾给出推荐理由""",
-            
             'news': """
 新闻播报要求：
 - 开场要有导语
@@ -84,7 +70,6 @@ class ScriptGenerator:
 - 使用标准普通话表达
 - 可添加【同期声】标记引用原话
 - 结尾简短总结""",
-            
             'knowledge': """
 知识讲解要求：
 - 开场要有吸引人的引入
@@ -93,15 +78,12 @@ class ScriptGenerator:
 - 分点讲解，逻辑清晰
 - 结尾有回顾和思考题"""
         }
-        
         return base_prompt + type_prompts.get(script_type, '')
-    
+
     def _get_user_prompt(self, text: str, script_type: str, custom_prompt: str = None) -> str:
-        """获取用户提示词"""
         type_name = self.SCRIPT_TYPES.get(script_type, {}).get('name', '剧本')
-        
-        # 根据输入文本长度调整输出要求
         text_length = len(text)
+
         if text_length < 100:
             length_guidance = """
 【重要】这是一段简短的输入文本，请保持输出简洁：
@@ -125,7 +107,7 @@ class ScriptGenerator:
 - 可适当分段增加节奏感
 - 保持原文的整体结构
 """
-        
+
         prompt = f"""请将以下文本转换为【{type_name}】格式的剧本。
 
 {length_guidance}
@@ -160,103 +142,56 @@ class ScriptGenerator:
 4. pause_after单位为毫秒，用于控制节奏
 5. 确保内容完整，不要遗漏重要信息
 """
-        
         if custom_prompt:
             prompt += f"\n\n额外要求：\n{custom_prompt}"
-        
         return prompt
-    
+
     def generate_script(
-        self, 
-        text: str, 
+        self,
+        text: str,
         script_type: str = 'story',
         custom_prompt: str = None,
         temperature: float = 0.7
     ) -> Dict:
-        """
-        生成剧本
-        
-        Args:
-            text: 原始文本内容
-            script_type: 剧本类型 (story/book_review/news/knowledge)
-            custom_prompt: 自定义提示词
-            temperature: 创造性程度 (0-2)
-        
-        Returns:
-            生成的剧本内容 (JSON格式)
-        """
-        if not LLM_AVAILABLE or self.client is None:
-            return {
-                'success': False,
-                'error': 'LLM服务不可用，请联系管理员配置',
-                'script': None
-            }
-        
+        """生成剧本，返回 {'success', 'script', 'raw_response', 'model', 'error'}。"""
         try:
             messages = [
-                SystemMessage(content=self._get_system_prompt(script_type)),
-                HumanMessage(content=self._get_user_prompt(text, script_type, custom_prompt))
+                {'role': 'system', 'content': self._get_system_prompt(script_type)},
+                {'role': 'user', 'content': self._get_user_prompt(text, script_type, custom_prompt)}
             ]
-            
-            response = self.client.invoke(
-                messages=messages,
-                model=self.model,
-                temperature=temperature,
-                max_completion_tokens=8192
-            )
-            
-            # 提取文本内容
-            content = response.content
-            if isinstance(content, list):
-                # 处理多模态响应
-                content = " ".join(
-                    item.get("text", "") for item in content 
-                    if isinstance(item, dict) and item.get("type") == "text"
-                )
-            
-            # 尝试解析JSON
+            content = self.llm.chat(messages, temperature=temperature, max_tokens=8192)
+            if not content.strip():
+                return {'success': False, 'error': '文本模型返回为空', 'script': None}
+
             script_data = self._parse_json_response(content)
-            
             return {
                 'success': True,
                 'script': script_data,
                 'raw_response': content,
-                'model': self.model
+                'model': self.llm.model,
             }
-            
-        except Exception as e:
-            return {
-                'success': False,
-                'error': str(e),
-                'script': None
-            }
-    
+        except Exception as exc:
+            return {'success': False, 'error': str(exc), 'script': None}
+
     def _parse_json_response(self, content: str) -> Dict:
-        """解析JSON响应"""
-        # 尝试直接解析
         try:
             return json.loads(content)
         except json.JSONDecodeError:
             pass
-        
-        # 尝试提取JSON块
-        import re
-        json_pattern = r'\{[\s\S]*\}'
-        matches = re.findall(json_pattern, content)
-        
+
+        matches = re.findall(r'\{[\s\S]*\}', content)
         for match in matches:
             try:
                 return json.loads(match)
             except json.JSONDecodeError:
                 continue
-        
-        # 如果都失败，返回空结构
+
         return {
             'title': '解析失败',
             'segments': [],
             'error': '无法解析JSON响应'
         }
-    
+
     def regenerate_script(
         self,
         text: str,
@@ -264,68 +199,36 @@ class ScriptGenerator:
         previous_script: Dict,
         feedback: str = None
     ) -> Dict:
-        """
-        重新生成剧本（基于用户反馈）
-        """
         custom_prompt = f"之前的剧本版本如下，请根据用户反馈进行优化：\n\n{json.dumps(previous_script, ensure_ascii=False, indent=2)}"
-        
         if feedback:
             custom_prompt += f"\n\n用户反馈：{feedback}"
-        
         return self.generate_script(text, script_type, custom_prompt)
-    
-    def refine_segment(
-        self,
-        segment: Dict,
-        instruction: str
-    ) -> Dict:
-        """
-        优化单个段落
-        
-        Args:
-            segment: 段落内容
-            instruction: 优化指令
-        """
-        if not LLM_AVAILABLE or self.client is None:
-            return segment
-        
+
+    def refine_segment(self, segment: Dict, instruction: str) -> Dict:
+        """优化单个段落。"""
         try:
             messages = [
-                SystemMessage(content="你是一位专业的剧本编辑，负责优化剧本段落的表达。保持JSON格式输出。"),
-                HumanMessage(content=f"""请根据以下指令优化剧本段落：
+                {'role': 'system', 'content': '你是一位专业的剧本编辑，负责优化剧本段落的表达。保持JSON格式输出。'},
+                {'role': 'user', 'content': f"""请根据以下指令优化剧本段落：
 
 原始段落：
 {json.dumps(segment, ensure_ascii=False, indent=2)}
 
 优化指令：{instruction}
 
-请输出优化后的完整段落（保持相同的JSON结构）：""")
+请输出优化后的完整段落（保持相同的JSON结构）："""}
             ]
-            
-            response = self.client.invoke(
-                messages=messages,
-                model=self.model,
-                temperature=0.5
-            )
-            
-            content = response.content
-            if isinstance(content, list):
-                content = " ".join(
-                    item.get("text", "") for item in content 
-                    if isinstance(item, dict) and item.get("type") == "text"
-                )
-            
+            content = self.llm.chat(messages, temperature=0.5, max_tokens=2048)
             return self._parse_json_response(content)
-            
-        except Exception as e:
-            return {'error': str(e), 'original': segment}
-    
-# 便捷函数
+        except Exception as exc:
+            return {'error': str(exc), 'original': segment}
+
+
 def generate_script_from_text(
     text: str,
     script_type: str = 'story',
     custom_prompt: str = None
 ) -> Dict:
-    """从文本生成剧本"""
+    """从文本生成剧本的便捷函数。"""
     generator = ScriptGenerator()
     return generator.generate_script(text, script_type, custom_prompt)

@@ -20,6 +20,20 @@
     gap: 8px;
 }
 .card-title i { font-size: 20px; }
+.card-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: #f6f6f3;
+    border: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.card-btn:hover { background: #e5e5e0; color: #211922; }
 
 /* 剧本信息 */
 .script-info {
@@ -102,6 +116,90 @@
     line-height: 1.8;
     color: #211922;
 }
+
+/* 音轨切换 */
+.track-tabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+.track-tab {
+    border: 0;
+    background: #f6f6f3;
+    border-radius: 12px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+    color: #62625b;
+    transition: all 0.2s;
+}
+.track-tab.active {
+    background: #211922;
+    color: #ffffff;
+}
+
+/* 段落类型配色 */
+.segment.track-ambient { background: #f3f0ff; }
+.segment-meta {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-top: 8px;
+}
+.meta-chip {
+    font-size: 11px;
+    color: #62625b;
+    background: rgba(255, 255, 255, 0.72);
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+.segment-asset {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.66);
+    display: grid;
+    gap: 10px;
+}
+.asset-row {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.asset-row label {
+    font-size: 12px;
+    color: #62625b;
+    min-width: 72px;
+}
+.asset-row select,
+.asset-row input {
+    border: 1px solid #e5e5e0;
+    border-radius: 10px;
+    padding: 8px 10px;
+    background: #ffffff;
+    font-size: 13px;
+    color: #211922;
+}
+.asset-row input { width: 112px; }
+.preview-btn {
+    border: 0;
+    border-radius: 10px;
+    padding: 8px 12px;
+    background: rgba(67, 94, 229, 0.1);
+    color: #2b48d4;
+    cursor: pointer;
+    font-size: 12px;
+}
+.asset-note {
+    font-size: 12px;
+    line-height: 1.6;
+    color: #62625b;
+    padding: 10px 12px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.72);
+}
 </style>
 <template id="script-detail-content-template">
     <div class="script-content-card">
@@ -110,6 +208,9 @@
                 <i class="ri-file-text-line"></i>
                 剧本内容
             </h2>
+            <button class="card-btn" id="btn-edit-script-content" title="编辑剧本标题和段落">
+                <i class="ri-edit-line"></i>
+            </button>
         </div>
         
         <div class="script-info">
@@ -117,20 +218,34 @@
             <span class="script-status {{status}}">{{statusName}}</span>
         </div>
         
+        <div class="track-tabs" id="track-tabs">
+            <button class="track-tab active" data-track="all">全部音轨</button>
+            <button class="track-tab" data-track="voice">旁白/角色</button>
+            <button class="track-tab" data-track="ambient">音乐/音效</button>
+        </div>
+
         <div class="script-segments" id="script-segments">
-            {{if segments.length}}
+            {{if segments && segments.length}}
                 {{each segments}}
-                <div class="segment" data-segment-index="{{$index}}">
+                <div class="segment track-{{$value.track}}" data-track="{{$value.track}}" data-segment-index="{{$value.index}}">
                     <div class="segment-header">
                         <span class="segment-speaker {{$value.speakerType}}">
-                            <i class="ri-user-voice-line"></i>
+                            <i class="{{$value.typeIcon}}"></i>
                             {{$value.speaker}}
                         </span>
-                        {{if $value.startTime}}
-                        <span class="segment-time">{{$value.startTime}}</span>
-                        {{/if}}
+                        <span class="segment-time">{{$value.timeRange}}</span>
                     </div>
                     <div class="segment-content">{{$value.content}}</div>
+                    <div class="segment-meta">
+                        <span class="meta-chip">{{$value.typeLabel}}</span>
+                        {{if $value.emotion}}<span class="meta-chip">情绪：{{$value.emotion}}</span>{{/if}}
+                        {{if $value.speed}}<span class="meta-chip">语速：{{$value.speed}}</span>{{/if}}
+                    </div>
+                    {{if $value.track !== 'voice'}}
+                    <div class="segment-asset">
+                        <div class="asset-note">音乐/音效素材轨：这里先保留段落类型和文本，不会走旁白配音；素材选择、起止时间配置后续再接。</div>
+                    </div>
+                    {{/if}}
                 </div>
                 {{/each}}
             {{else}}

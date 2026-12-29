@@ -6,7 +6,7 @@
 环境变量：
     LLM_BASE_URL   默认 http://127.0.0.1:11434/v1
     LLM_API_KEY    默认 ollama（Ollama 不校验，但字段必填）
-    LLM_MODEL      默认 qwen3.5:9b
+    LLM_MODEL      默认 qwen3:8b；若服务端报模型不存在，会自动改用 /models 返回的第一个本地模型
 """
 import json
 import os
@@ -64,7 +64,7 @@ class TextGenerator:
     def __init__(self, base_url: str = None, api_key: str = None, model: str = None):
         self.base_url = (base_url or os.environ.get('LLM_BASE_URL') or 'http://127.0.0.1:11434/v1').rstrip('/')
         self.api_key = api_key or os.environ.get('LLM_API_KEY') or 'ollama'
-        self.model = model or os.environ.get('LLM_MODEL') or 'qwen3.5:9b'
+        self.model = model or os.environ.get('LLM_MODEL') or 'qwen3:8b'
         # 长文案（1000 字以上）在本地模型上开思考后可能跑几分钟，默认放宽
         self.timeout = int(os.environ.get('LLM_TIMEOUT') or 600)
 
@@ -105,15 +105,28 @@ class TextGenerator:
             'max_tokens': max_tokens,
             'stream': False,
         }
-        resp = requests.post(
-            f'{self.base_url}/chat/completions',
-            headers={
-                'Authorization': f'Bearer {self.api_key}',
-                'Content-Type': 'application/json',
-            },
-            json=payload,
-            timeout=self.timeout
-        )
+
+        def _post():
+            return requests.post(
+                f'{self.base_url}/chat/completions',
+                headers={
+                    'Authorization': f'Bearer {self.api_key}',
+                    'Content-Type': 'application/json',
+                },
+                json=payload,
+                timeout=self.timeout
+            )
+
+        resp = _post()
+
+        # 本地模型常出现配置模型名和已 pull 模型不一致；404 时回退到服务端实际可用的第一个模型
+        if resp.status_code == 404:
+            available = self.list_models()
+            if available and self.model not in available:
+                self.model = available[0]
+                payload['model'] = self.model
+                resp = _post()
+
         if resp.status_code != 200:
             raise RuntimeError(f'LLM 调用失败 HTTP {resp.status_code}: {resp.text[:300]}')
 

@@ -1420,6 +1420,8 @@ class AppManager{
         var conf = that.conf;
         let parent = that.element.get(id)
         if(!parent){
+            // 兼容历史页面调用：第一个参数既可能是组件内部随机 id，也可能是组件 element 名称。
+            that.reloadByName(id, newData)
             return false
         }
         let data = $.extend({}, that.elementData.get(id))

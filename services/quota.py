@@ -7,7 +7,7 @@ token 计费：所有"消耗算力"的能力都从这里扣额度。
     QUOTA_IMAGE_UNIT     图片：每张
     QUOTA_AUDIO_UNIT     音频：每 100 字
     QUOTA_SCRIPT_UNIT    剧本：每部
-    QUOTA_VIDEO_UNIT     视频：每条（暂未接入）
+    QUOTA_VIDEO_UNIT     视频：每条（当前为网页模板 Canvas 动画工程）
 """
 import os
 

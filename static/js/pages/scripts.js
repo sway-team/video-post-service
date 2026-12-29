@@ -79,10 +79,27 @@ $(function() {
         });
         $(document).on('click', '#btn-close-create, #btn-cancel-create', hideCreateModal);
         $(document).on('submit', '#create-form', handleCreate);
+        $(document).on('change', 'input[name="creation_mode"]', updateCreateMode);
 
         // 删除
         $(document).on('click', '#btn-close-delete, #btn-cancel-delete', hideDeleteModal);
         $(document).on('click', '#btn-confirm-delete', handleDelete);
+
+        // 进入剧本详情：卡片或编辑按钮
+        $(document).on('click', '.script-card', function () {
+            goScriptDetail($(this).data('script-id'));
+        });
+        $(document).on('click', '.script-action-btn', function (event) {
+            event.stopPropagation();
+            const $card = $(this).closest('.script-card');
+            const scriptId = $card.data('script-id');
+            const action = $(this).data('action');
+            if (action === 'delete') {
+                showDeleteModal(scriptId);
+            } else {
+                goScriptDetail(scriptId);
+            }
+        });
 
         // 筛选
         $(document).on('click', '.filter-tab', function() {
@@ -181,6 +198,18 @@ $(function() {
     }
 
     // 格式化剧本数据
+    function countScriptWords(script) {
+        const original = (script.original_content || '').replace(/\s/g, '');
+        if (original) return original.length;
+
+        let content = script.script_content;
+        if (typeof content === 'string') {
+            try { content = JSON.parse(content); } catch (e) { content = null; }
+        }
+        const segments = content?.segments || [];
+        return segments.reduce((sum, segment) => sum + ((segment.content || '').replace(/\s/g, '').length), 0);
+    }
+
     function formatScripts(scripts) {
         // 过滤搜索
         let filteredScripts = scripts;
@@ -203,7 +232,7 @@ $(function() {
                 typeName: typeInfo.name,
                 typeIcon: typeInfo.icon,
                 createdTime: formatDate(script.updated_at),
-                wordCount: script.characters?.length || 0,
+                wordCount: countScriptWords(script),
                 status: statusInfo.class,
                 statusName: statusInfo.name
             };
@@ -240,6 +269,7 @@ $(function() {
     // 显示创建模态框
     function showCreateModal() {
         $('#create-modal').addClass('show');
+        updateCreateMode();
         loadTextMedias();
     }
 
@@ -248,48 +278,82 @@ $(function() {
         $('#create-modal').removeClass('show');
         $('#create-form')[0].reset();
         $('#text-content').val('');
+        $('#manual-content').val('');
+        updateCreateMode();
+    }
+
+    function updateCreateMode() {
+        const mode = $('input[name="creation_mode"]:checked').val() || 'manual';
+        const isManual = mode === 'manual';
+        $('#manual-section').toggle(isManual);
+        $('#ai-section').toggle(!isManual);
+        $('#submit-label').text(isManual ? '创建空白剧本' : '开始生成');
+        $('#btn-submit-create i').attr('class', isManual ? 'ri-edit-line' : 'ri-magic-line');
     }
 
     // 处理创建
     async function handleCreate(e) {
         e.preventDefault();
 
-        const textContent = $('#text-content').val().trim();
-        const textMediaId = $('#text-source').val();
+        const mode = $('input[name="creation_mode"]:checked').val() || 'manual';
         const scriptType = $('#script-type').val();
 
-        if (!textContent && !textMediaId) {
-            window.app?.ui?.warning?.('请选择文本素材或输入文本内容');
-            return;
-        }
-
-        window.app?.ui?.loading?.('正在生成剧本，请稍候...');
-
-        const data = {
-            script_type: scriptType,
-            text_content: textContent
-        };
-
-        if (textMediaId) {
-            data.text_media_id = parseInt(textMediaId);
-        }
-
         try {
+            if (mode === 'manual') {
+                const title = $('#manual-title').val().trim() || '未命名剧本';
+                const originalContent = $('#manual-content').val().trim();
+                window.app?.ui?.loading?.('正在创建剧本...');
+                const result = await window.app.post('/scripts/create', {
+                    title: title,
+                    script_type: scriptType,
+                    original_content: originalContent
+                });
+                window.app?.ui?.loading?.close?.();
+                if (result.code == 0 && result.data) {
+                    hideCreateModal();
+                    window.app?.ui?.success?.('剧本创建成功');
+                    window.location.href = `/app/script-detail?id=${result.data.id}`;
+                } else {
+                    window.app?.ui?.error?.(result.msg || '创建失败');
+                }
+                return;
+            }
+
+            const textContent = $('#text-content').val().trim();
+            const textMediaId = $('#text-source').val();
+            if (!textContent && !textMediaId) {
+                window.app?.ui?.warning?.('请选择文本素材或输入文本内容');
+                return;
+            }
+
+            window.app?.ui?.loading?.('正在生成剧本，请稍候...');
+            const data = {
+                script_type: scriptType,
+                text_content: textContent
+            };
+            if (textMediaId) {
+                data.text_media_id = parseInt(textMediaId);
+            }
+
             const result = await window.app.post('/scripts/generate', data);
             window.app?.ui?.loading?.close?.();
             if (result.code == 0 && result.data) {
                 hideCreateModal();
                 window.app?.ui?.success?.('剧本生成成功');
-                // 跳转到详情页
                 window.location.href = `/app/script-detail?id=${result.data.id}`;
             } else {
                 window.app?.ui?.error?.(result.msg || '生成失败');
             }
         } catch (error) {
             window.app?.ui?.loading?.close?.();
-            console.error('生成失败:', error);
-            window.app?.ui?.error?.(error.message || '生成失败，请重试');
+            console.error('创建剧本失败:', error);
+            window.app?.ui?.error?.(error.message || '创建失败，请重试');
         }
+    }
+
+    function goScriptDetail(scriptId) {
+        if (!scriptId) return;
+        window.location.href = `/app/script-detail?id=${scriptId}`;
     }
 
     // 显示删除确认
@@ -333,8 +397,11 @@ $(function() {
             return script.original_content?.substring(0, 200) || '暂无内容预览';
         }
 
-        const content = script.script_content;
-        const segments = content.segments || [];
+        let content = script.script_content;
+        if (typeof content === 'string') {
+            try { content = JSON.parse(content); } catch (e) { content = null; }
+        }
+        const segments = content?.segments || [];
         
         if (segments.length === 0) {
             return '暂无内容预览';

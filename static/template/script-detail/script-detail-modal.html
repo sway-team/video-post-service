@@ -202,7 +202,7 @@
 </style>
 <template id="script-detail-modal-template">
     <!-- 角色配置模态框 -->
-    <div class="modal-overlay" id="character-modal">
+    <div class="modal-overlay" id="character-modal" data-modal="character">
         <div class="modal">
             <div class="modal-header">
                 <h2 class="modal-title" id="character-modal-title">配置角色音色</h2>
@@ -218,7 +218,7 @@
                 <div class="form-group">
                     <label class="form-label">选择音色</label>
                     <div class="voice-list" id="voice-list">
-                        {{if voices.length}}
+                        {{if voices && voices.length}}
                             {{each voices}}
                             <div class="voice-item" data-voice="{{$value.id}}">
                                 <div class="voice-radio"></div>
@@ -246,8 +246,38 @@
         </div>
     </div>
 
+    <!-- 人工编辑剧本弹窗 -->
+    <div class="modal-overlay" id="script-edit-modal" data-modal="script-edit">
+        <div class="modal">
+            <div class="modal-header">
+                <h2 class="modal-title">编辑剧本</h2>
+                <button class="modal-close" id="btn-close-script-edit">
+                    <i class="ri-close-line"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label class="form-label">剧本标题</label>
+                    <input type="text" id="edit-title" class="form-input" placeholder="输入剧本标题">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">剧本段落</label>
+                    <textarea id="edit-segments" class="form-textarea" style="min-height: 180px;" placeholder="每行一段；格式：角色：台词。不写角色时默认为旁白。"></textarea>
+                    <p class="form-hint" style="font-size:12px;color:#62625b;margin-top:8px;">例如：&#10;旁白：今天我们聊聊 AI 怎么帮普通人省时间。&#10;林晓：我以前做攻略要花一晚上，现在十分钟就够了。</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn-secondary" id="btn-cancel-script-edit">取消</button>
+                <button type="button" class="btn-primary" id="btn-save-script">
+                    <i class="ri-save-line"></i>
+                    保存剧本
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- 重新生成确认弹窗 -->
-    <div class="modal-overlay" id="regenerate-modal">
+    <div class="modal-overlay" id="regenerate-modal" data-modal="regenerate">
         <div class="modal" style="max-width: 400px;">
             <div class="modal-header">
                 <h2 class="modal-title">重新生成剧本</h2>

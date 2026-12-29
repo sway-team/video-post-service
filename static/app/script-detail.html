@@ -32,7 +32,18 @@
             grid-template-columns: 1fr 360px;
             gap: 24px;
         }
-        
+        .side-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        /* 弹窗显隐：远程模板样式在组件化后可能被覆盖，这里在页面级强制生效。 */
+        .modal-overlay.show {
+            visibility: visible !important;
+            opacity: 1 !important;
+        }
+
         /* 响应式 */
         @media (max-width: 1024px) {
             .detail-layout {

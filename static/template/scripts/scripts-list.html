@@ -168,7 +168,7 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <span class="script-status {{$value.status}}">{{$value.statusName}}</span>
                     <div class="script-actions">
-                        <button class="script-action-btn" data-action="edit" title="编辑">
+                        <button class="script-action-btn" data-action="detail" title="打开详情 / 编辑剧本">
                             <i class="ri-edit-line"></i>
                         </button>
                         <button class="script-action-btn delete" data-action="delete" title="删除">
@@ -186,10 +186,10 @@
             <i class="ri-file-text-line"></i>
         </div>
         <h3 class="empty-state-title">暂无剧本</h3>
-        <p class="empty-state-desc">点击上方按钮，从文本素材生成第一个剧本</p>
+        <p class="empty-state-desc">人工新建草稿，或选择 AI 根据文本素材生成第一个剧本</p>
         <button class="btn-primary" id="btn-create-empty">
             <i class="ri-add-line"></i>
-            生成剧本
+            新建剧本
         </button>
     </div>
     {{/if}}

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-统一生成路由 - 文案 / 图片 / 音频（视频预留）
+统一生成路由 - 文案 / 图片 / 音频 / 网页模板视频
 
 统一入口：
     POST /api/generate/text    文案生成（同步）
@@ -20,13 +20,20 @@ from datetime import datetime
 
 from flask import Blueprint, request
 
-from models import db, GenerationTask, Media, TextMedia, ModelConfig
+from models import db, GenerationTask, Media, TextMedia, ModelConfig, Script
 from routes.auth import require_login, get_current_user
 from services import json_ret
 from services import quota
 from services.comfy_client import ComfyUIClient, ComfyUIError
 from services.text_generator import TextGenerator
 from services.audio_generator import AudioGenerator
+from services.model_choice import resolve_model as _resolve_model
+from services.video_template import build_project, render_preview_html
+from services.media_store import (
+    store_generated_media as _store_media,
+    media_extra as _media_extra,
+    save_local_file as _save_local_file,
+)
 
 generate_bp = Blueprint('generate', __name__)
 
@@ -49,21 +56,6 @@ def _refund_generation(task, kind, units=1, reason='生成失败，已退回 tok
         quota.refund(user, quota.price(kind, units), reason, kind, task.id)
 
 
-def _resolve_model(user, data, category):
-    """取用户指定的模型配置；不传 model_id 时返回 (None, None)，沿用环境变量默认"""
-    from models import ModelConfig
-    model_id = data.get('model_id')
-    if not model_id:
-        return None, None
-    cfg = ModelConfig.query.filter_by(
-        id=model_id, user_id=user.id, category=category).first()
-    if not cfg:
-        return None, json_ret(19, '模型配置不存在，或分类与当前生成类型不匹配')
-    if not cfg.enabled:
-        return None, json_ret(1, '该模型已停用，请到设置页启用')
-    return cfg, None
-
-
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 #: 默认工作流
@@ -80,84 +72,6 @@ def _resolve_path(path: str) -> str:
 
 def _image_workflow_path() -> str:
     return os.environ.get('COMFY_IMAGE_WORKFLOW') or DEFAULT_IMAGE_WORKFLOW
-
-
-def _media_extra(kind: str, data: bytes):
-    """计算图片宽高/音频时长等附加信息"""
-    info = {}
-    try:
-        if kind == 'image':
-            from PIL import Image
-            with Image.open(io.BytesIO(data)) as img:
-                info['width'], info['height'] = img.width, img.height
-        elif kind == 'audio':
-            import tempfile
-            fd, tmp = tempfile.mkstemp(suffix='.mp3')
-            os.close(fd)
-            with open(tmp, 'wb') as f:
-                f.write(data)
-            try:
-                from utils.oss import oss_uploader
-                info.update({k: v for k, v in oss_uploader.get_media_info(tmp, 'audio').items() if v})
-            finally:
-                os.remove(tmp)
-    except Exception:
-        pass
-    return info
-
-
-def _store_media(user_id: int, data: bytes, media_type: str, title: str,
-                 ext: str, content_type: str, description: str = None) -> dict:
-    """把生成结果写入素材库；OSS 可用则上传云端，否则回退到本地 uploads 目录"""
-    from utils.oss import oss_uploader
-
-    info = _media_extra(media_type, data)
-    ext = ext.lstrip('.').lower()
-
-    media = Media(
-        user_id=user_id,
-        media_type=media_type,
-        title=title[:200],
-        description=description or '',
-        file_size=len(data),
-        file_ext=ext,
-        duration=info.get('duration'),
-        width=info.get('width'),
-        height=info.get('height'),
-        status='ready',
-        source_type='ai',
-    )
-
-    if oss_uploader.enabled:
-        oss_result = oss_uploader.upload_data(
-            data=data,
-            filename=f'gen_{int(time.time())}.{ext}',
-            content_type=content_type
-        )
-        if oss_result.get('success'):
-            media.oss_url = oss_result.get('url')
-            media.oss_key = oss_result.get('key')
-            if media_type == 'image':
-                media.cover_url = oss_result.get('url')
-
-    db.session.add(media)
-    db.session.commit()
-
-    # OSS 未启用或上传失败时，回退到本地 uploads 目录，供 /api/medias/<id>/file 读取
-    if not media.oss_url:
-        _save_local_file(user_id, media.id, media_type, ext, data)
-
-    return media.to_dict()
-
-
-def _save_local_file(user_id: int, media_id: int, media_type: str, ext: str, data: bytes):
-    """把生成文件保存到本地 uploads 目录（OSS 不可用时的回退）"""
-    from utils.oss import UPLOAD_FOLDER
-
-    folder = os.path.join(UPLOAD_FOLDER, str(user_id), media_type)
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, f'{media_id}.{ext}'), 'wb') as f:
-        f.write(data)
 
 
 def _progress_callback(task_id: int):
@@ -183,9 +97,23 @@ def get_config():
     """返回各生成能力的可用状态，以及用户已配置的模型"""
     user = request.current_user
 
+    text_cfg, _ = _resolve_model(user, 'text')
+    audio_cfg, _ = _resolve_model(user, 'audio')
+    video_cfg, _ = _resolve_model(user, 'video')
+
     comfy = ComfyUIClient()
-    text_llm = TextGenerator()
-    audio_tts = AudioGenerator()
+    text_llm = TextGenerator(
+        base_url=text_cfg.base_url if text_cfg else None,
+        api_key=text_cfg.api_key if text_cfg else None,
+        model=text_cfg.model_name if text_cfg else None,
+    )
+    audio_tts = AudioGenerator(
+        provider=audio_cfg.provider if audio_cfg else None,
+        base_url=audio_cfg.base_url if audio_cfg else None,
+        api_key=audio_cfg.api_key if audio_cfg else None,
+        model=audio_cfg.model_name if audio_cfg else None,
+        voice=(audio_cfg.extra_dict().get('voice') if audio_cfg else None),
+    )
 
     workflow_path = _image_workflow_path()
     comfy_ok = comfy.is_available()
@@ -214,15 +142,16 @@ def get_config():
             'workflow': workflow_path,
         },
         'audio': {
-            'provider': 'tts',
+            'provider': audio_tts.provider,
             'available': audio_tts.configured,
             'base_url': audio_tts.base_url,
             'voice': audio_tts.voice,
         },
         'video': {
-            'provider': 'comfyui',
-            'available': False,
-            'message': '视频生成暂未接入',
+            'provider': (video_cfg.provider if video_cfg else 'webtemplate'),
+            'available': True,
+            'model': (video_cfg.model_name if video_cfg else 'canvas-basic'),
+            'message': '网页模板 Canvas 动画预览；MP4 渲染后续接入',
         },
         'models': models,
     })
@@ -252,7 +181,7 @@ def generate_text():
     extra = data.get('extra')
     save_to_library = data.get('save', True)
 
-    cfg, err = _resolve_model(user, data, 'text')
+    cfg, err = _resolve_model(user, 'text', data.get('model_id'))
     if err:
         return err
 
@@ -332,7 +261,7 @@ def generate_image():
     if not prompt:
         return json_ret(3, '请提供提示词')
 
-    cfg, err = _resolve_model(user, data, 'image')
+    cfg, err = _resolve_model(user, 'image', data.get('model_id'))
     if err:
         return err
 
@@ -474,12 +403,13 @@ def generate_audio():
         'speed': data.get('speed', 1.0),
     }
 
-    cfg, err = _resolve_model(user, data, 'audio')
+    cfg, err = _resolve_model(user, 'audio', data.get('model_id'))
     if err:
         return err
 
     if cfg:
         generator = AudioGenerator(
+            provider=cfg.provider,
             base_url=cfg.base_url, api_key=cfg.api_key,
             model=cfg.model_name, voice=(cfg.extra_dict().get('voice') or None))
     else:
@@ -503,7 +433,7 @@ def generate_audio():
     task = GenerationTask(
         user_id=user.id,
         task_type='audio',
-        provider='tts',
+        provider=generator.provider,
         title=data.get('title') or text[:30],
         status='processing',
         progress=0,
@@ -537,6 +467,131 @@ def generate_audio():
     db.session.commit()
 
     return json_ret(0, '生成成功', data={'task': task.to_dict(), 'media': media})
+
+
+# ==================== 网页模板视频 ====================
+
+@generate_bp.route('/video', methods=['POST'])
+@require_login
+def generate_video():
+    """基于剧本或文本生成网页模板 Canvas 动画工程，暂不导出 MP4。"""
+    user = request.current_user
+    data = request.get_json() or {}
+
+    script_id = data.get('script_id')
+    title = (data.get('title') or '').strip()
+    script_content = None
+
+    if script_id:
+        script = Script.query.filter_by(id=script_id, user_id=user.id).first()
+        if not script:
+            return json_ret(19, '剧本不存在或无权访问')
+        script_content = json.loads(script.script_content) if isinstance(script.script_content, str) else script.script_content
+        title = title or script.title
+    else:
+        text = (data.get('text') or data.get('topic') or '').strip()
+        if not text:
+            return json_ret(3, '请提供剧本 ID，或直接提供视频文本')
+        title = title or text[:30]
+        script_content = {
+            'title': title,
+            'segments': [{
+                'type': 'narration',
+                'character': '旁白',
+                'content': text,
+                'emotion': 'neutral',
+                'speed': 1.0,
+            }]
+        }
+
+    cfg, err = _resolve_model(user, 'video', data.get('model_id'))
+    if err:
+        return err
+
+    template = data.get('template') or (cfg.model_name if cfg else 'canvas-basic')
+    extra = data.get('extra') or (cfg.extra_dict() if cfg else {}) or {}
+    audio_media_id = data.get('audio_media_id')
+    image_media_ids = data.get('image_media_ids') or []
+
+    amount, err = _charge(user, 'video', 1, '网页模板动画视频')
+    if err:
+        return err
+
+    task = GenerationTask(
+        user_id=user.id,
+        task_type='video',
+        provider=cfg.provider if cfg else 'webtemplate',
+        title=title,
+        status='processing',
+        progress=0,
+        params=json.dumps({
+            'script_id': script_id,
+            'template': template,
+            'audio_media_id': audio_media_id,
+            'image_media_ids': image_media_ids,
+            'extra': extra,
+        }, ensure_ascii=False)
+    )
+    db.session.add(task)
+    db.session.commit()
+
+    try:
+        project = build_project(
+            script_content=script_content,
+            title=title,
+            template=template,
+            extra=extra,
+            audio_media_id=audio_media_id,
+            image_media_ids=image_media_ids,
+        )
+        preview_url = f'/api/generate/video/{task.id}/preview'
+
+        task.status = 'completed'
+        task.progress = 100
+        task.completed_at = datetime.utcnow()
+        task.output_url = preview_url
+        task.result = json.dumps({
+            'project': project,
+            'preview_url': preview_url,
+            'scene_count': len(project['scenes']),
+        }, ensure_ascii=False)
+        db.session.commit()
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        task.status = 'failed'
+        task.error_message = f'{type(e).__name__}: {e}'
+        db.session.commit()
+        quota.refund(user, amount, '视频动画生成失败退款', 'video', task.id)
+        return json_ret(1, f'生成失败: {e}')
+
+    return json_ret(0, '视频动画工程已生成', data={
+        'task': task.to_dict(),
+        'preview_url': preview_url,
+        'project': project,
+    })
+
+
+@generate_bp.route('/video/<int:task_id>/preview', methods=['GET'])
+@require_login
+def video_preview(task_id):
+    """返回单个视频动画任务的 Canvas 预览页面。"""
+    task = GenerationTask.query.filter_by(id=task_id, user_id=request.current_user.id).first()
+    if not task:
+        return json_ret(19, '视频任务不存在或无权访问')
+
+    result = {}
+    if task.result:
+        try:
+            result = json.loads(task.result)
+        except json.JSONDecodeError:
+            result = {}
+    project = result.get('project') or {
+        'title': task.title,
+        'canvas': {'width': 1080, 'height': 1920, 'fps': 30, 'background': '#101827', 'accent': '#7dd3fc'},
+        'scenes': [],
+    }
+    return render_preview_html(project)
 
 
 # ==================== 任务管理 ====================

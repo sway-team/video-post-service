@@ -6,15 +6,21 @@
 真正的调用复用 services 下已有的 TextGenerator / AudioGenerator / ComfyUIClient。
 
 protocol:
-    openai  —— OpenAI 兼容协议（/models、/chat/completions、/images、/audio/speech）
-    comfyui —— ComfyUI HTTP API（图片/视频工作流）
+    openai   —— OpenAI 兼容协议（/models、/chat/completions、/images、/audio/speech）
+    comfyui  —— ComfyUI HTTP API（图片/视频工作流）
+    edge     —— 本机 edge-tts 免费神经音色
+    template —— 本机网页模板 + Canvas 动画，不调用外部视频模型
 """
+import importlib.util
 import time
 
 import requests
 
 PROTOCOL_OPENAI = 'openai'
 PROTOCOL_COMFYUI = 'comfyui'
+PROTOCOL_EDGE = 'edge'
+PROTOCOL_TEMPLATE = 'template'
+PROTOCOL_QWEN = 'qwen'
 
 PROVIDERS = {
     # ---------- 云端 ----------
@@ -102,9 +108,9 @@ PROVIDERS = {
         'categories': ['text'],
         'base_url': 'http://127.0.0.1:11434/v1',
         'model': 'qwen3:8b',
-        'models': ['qwen3:8b', 'qwen2.5:7b', 'deepseek-r1:7b'],
+        'models': ['qwen3:8b', 'qwen2.5:7b', 'deepseek-r1:7b', 'inkling-2-mini:latest'],
         'api_key_hint': '本地不校验，填 ollama 即可',
-        'note': '需先 ollama serve，并 ollama pull 对应模型',
+        'note': '需先 ollama serve，并在模型名里填写本地已 pull 的模型',
         'doc': 'https://ollama.com',
     },
     'lmstudio': {
@@ -118,6 +124,32 @@ PROVIDERS = {
         'note': 'LM Studio 里开启 Local Server，模型名在 Server 页复制',
         'doc': 'https://lmstudio.ai/docs',
     },
+    'edge': {
+        'name': 'Edge TTS（本机免费音色）',
+        'protocol': PROTOCOL_EDGE,
+        'categories': ['audio'],
+        'base_url': '',
+        'model': 'zh-CN-XiaoxiaoNeural',
+        'models': [
+            'zh-CN-XiaoxiaoNeural', 'zh-CN-XiaoyiNeural',
+            'zh-CN-YunyangNeural', 'zh-CN-YunjianNeural',
+            'zh-CN-YunxiNeural', 'zh-CN-YunxiaNeural',
+        ],
+        'api_key_hint': '无需密钥',
+        'note': '调用本机 edge-tts；音色为微软在线神经音色，不需要自建 TTS 服务',
+        'doc': 'https://github.com/rany2/edge-tts',
+    },
+    'qwen': {
+        'name': 'Qwen3-TTS（本机 MLX 音色）',
+        'protocol': PROTOCOL_QWEN,
+        'categories': ['audio'],
+        'base_url': '',
+        'model': 'design',
+        'models': ['design', 'clone', 'custom'],
+        'api_key_hint': '无需密钥',
+        'note': '本机 Qwen3-TTS MLX 模型；design 用文字描述音色，clone 用参考音频，custom 用已注册音色',
+        'doc': '',
+    },
     'comfyui': {
         'name': 'ComfyUI（本机工作流）',
         'protocol': PROTOCOL_COMFYUI,
@@ -128,6 +160,17 @@ PROVIDERS = {
         'api_key_hint': '无需密钥',
         'note': 'extra 里可填 workflow（工作流 JSON 路径）',
         'doc': 'https://github.com/comfyanonymous/ComfyUI',
+    },
+    'webtemplate': {
+        'name': '网页模板 Canvas（本机动画）',
+        'protocol': PROTOCOL_TEMPLATE,
+        'categories': ['video'],
+        'base_url': '',
+        'model': 'canvas-basic',
+        'models': ['canvas-basic', 'canvas-podcast', 'canvas-title'],
+        'api_key_hint': '无需密钥',
+        'note': '本地生成网页动画预览，不调用外部视频模型；extra.template 选择模板',
+        'doc': '',
     },
     'custom': {
         'name': '自定义（OpenAI 兼容）',
@@ -176,12 +219,44 @@ def default_name(provider_key, category):
     return '%s · %s' % (info['name'], CATEGORY_NAMES.get(category, category))
 
 
+def _edge_available():
+    return importlib.util.find_spec('edge_tts') is not None
+
+
 def test_connection(config):
     """
     探测配置是否可用。
     返回 {'ok': bool, 'message': str, 'latency_ms': int, 'models': [..]}
     """
     protocol = (PROVIDERS.get(config.provider) or {}).get('protocol', PROTOCOL_OPENAI)
+
+    if protocol == PROTOCOL_TEMPLATE:
+        return {'ok': True, 'message': '本地网页模板，无需连接外部服务', 'latency_ms': 0, 'models': []}
+
+    if protocol == PROTOCOL_EDGE:
+        ok = _edge_available()
+        return {
+            'ok': ok,
+            'message': 'edge-tts 已安装' if ok else '未安装 edge-tts：pip install edge-tts',
+            'latency_ms': 0,
+            'models': PROVIDERS['edge']['models'],
+        }
+
+    if protocol == PROTOCOL_QWEN:
+        try:
+            from services.qwen_tts import model_status
+            status = model_status()
+            exists = [m for m in status['models'] if m['exists']]
+            ok = bool(exists)
+            return {
+                'ok': ok,
+                'message': f'找到 {len(exists)} 个本机 Qwen3-TTS 模型' if ok else '未找到 Qwen3-TTS 模型，请放到 models/qwen3-tts',
+                'latency_ms': 0,
+                'models': [m['mode'] for m in status['models']],
+            }
+        except Exception as exc:
+            return {'ok': False, 'message': f'Qwen TTS 状态检查失败：{exc}', 'latency_ms': 0, 'models': []}
+
     base_url = (config.base_url or '').rstrip('/')
     if not base_url:
         return {'ok': False, 'message': '缺少 API 地址', 'latency_ms': 0, 'models': []}
@@ -195,7 +270,7 @@ def test_connection(config):
                 return {'ok': True, 'message': 'ComfyUI 已连接', 'latency_ms': latency, 'models': []}
             return {'ok': False, 'message': f'HTTP {resp.status_code}', 'latency_ms': latency, 'models': []}
 
-        headers = {'Authorization': f"Bearer {config.api_key or 'none'}"}
+        headers = {'Authorization': f'Bearer {config.api_key or "none"}'}
         resp = requests.get(f'{base_url}/models', headers=headers, timeout=8)
         latency = int((time.time() - started) * 1000)
         if resp.status_code == 200:

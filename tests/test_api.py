@@ -52,7 +52,7 @@ class APITester:
                 if method == "GET":
                     resp = self.session.get(url, params=params, headers=headers, timeout=10)
                 elif method == "POST":
-                    resp = self.session.post(url, json=data, headers=headers, timeout=30)
+                    resp = self.session.post(url, json=data, headers=headers, timeout=120)
                 elif method == "PUT":
                     resp = self.session.put(url, json=data, headers=headers, timeout=10)
                 elif method == "DELETE":

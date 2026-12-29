@@ -121,9 +121,9 @@
             </button>
         </div>
         <div class="characters-list" id="characters-list">
-            {{if characters.length}}
+            {{if characters && characters.length}}
                 {{each characters}}
-                <div class="character-item" data-character="{{$value.name}}">
+                <div class="character-item" data-id="{{$value.id}}" data-character="{{$value.name}}">
                     <div class="character-avatar {{$value.type}}">
                         <i class="ri-user-{{$value.type === 'narrator' ? 'heart' : 'voice'}}-line"></i>
                     </div>
