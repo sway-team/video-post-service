@@ -17,6 +17,7 @@ __pycache__/
 uploads/
 instance/
 static/backup/
+models/qwen3-tts/
 
 # JS/TS bundlers & build outputs
 .next

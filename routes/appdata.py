@@ -14,6 +14,7 @@ pages = {
   'distribute':{'name':'分发任务'},
   'medias':{'name':'素材库'},
   'scripts':{'name':'剧本库'},
+  'voices':{'name':'音色管理'},
   'script-detail':{'name':'剧本详情'},
   'texts':{'name':'文本库'},
   'settings':{'name':'模型设置','data':{

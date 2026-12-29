@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>音色管理 - 视频分发工具</title>
+    <link href="/static/css/appmanager-dialog.css" rel="stylesheet">
+    <link href="/static/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+            background: #f6f6f3;
+            color: #211922;
+        }
+        .main-content { margin-left: 256px; min-height: 100vh; }
+        .page-content { padding: 32px; max-width: 1280px; }
+        .page-header {
+            display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+            margin-bottom: 24px;
+        }
+        .page-title { font-size: 28px; font-weight: 700; margin-bottom: 8px; }
+        .page-desc { color: #62625b; line-height: 1.7; max-width: 720px; }
+        .toolbar { display: flex; gap: 12px; flex-shrink: 0; }
+        .btn {
+            border: none; border-radius: 14px; padding: 11px 18px; font-size: 14px; font-weight: 600;
+            cursor: pointer; display: inline-flex; align-items: center; gap: 8px; transition: all .18s ease;
+        }
+        .btn-primary { background: #e60023; color: #fff; }
+        .btn-primary:hover { background: #c7001f; }
+        .btn-ghost { background: #fff; color: #211922; border: 1px solid #e5e5e0; }
+        .btn-ghost:hover { background: #f6f6f3; }
+
+        .model-card {
+            background: #fff; border: 1px solid #e5e5e0; border-radius: 20px; padding: 18px 20px; margin-bottom: 20px;
+        }
+        .model-card summary {
+            cursor: pointer; display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700;
+            list-style: none;
+        }
+        .model-card summary::before { content: '\f279'; font-family: remixicon; }
+        .model-card[open] summary::before { content: '\f276'; }
+        .status-list { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+        .status-item { background: #f6f6f3; border-radius: 14px; padding: 10px 12px; font-size: 13px; line-height: 1.7; }
+        .status-item strong { display: block; color: #211922; }
+        .status-item span { color: #62625b; }
+
+        .panel {
+            background: #fff; border: 1px solid #e5e5e0; border-radius: 20px; padding: 20px;
+        }
+        .panel-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+        .panel-title { font-size: 18px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+        .panel-sub { color: #91918c; font-size: 13px; }
+
+        .voice-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(360px, 1fr)); gap: 16px; }
+        .voice-card {
+            border: 1px solid #e5e5e0; border-radius: 18px; padding: 18px; background: #fff; transition: all .18s ease;
+        }
+        .voice-card:hover { box-shadow: 0 8px 24px rgba(0,0,0,.07); transform: translateY(-2px); }
+        .voice-head { display: flex; justify-content: space-between; gap: 10px; align-items: flex-start; margin-bottom: 10px; }
+        .voice-name { font-size: 16px; font-weight: 700; }
+        .voice-meta { color: #62625b; font-size: 13px; line-height: 1.7; margin: 8px 0; }
+        .voice-params { display: flex; flex-wrap: wrap; gap: 8px; color: #91918c; font-size: 12px; margin-bottom: 10px; }
+        .voice-params span { background: #f6f6f3; border-radius: 999px; padding: 4px 10px; }
+        .voice-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 12px; }
+        .voice-actions select, .voice-actions input { padding: 8px 10px; font-size: 13px; border: 1px solid #e5e5e0; border-radius: 10px; background: #fff; }
+        audio { width: 100%; margin-top: 12px; }
+        .badge { display: inline-flex; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; }
+        .badge-qwen { background: #fdf0f1; color: #e60023; }
+        .badge-edge { background: #eef6ef; color: #16803c; }
+        .muted { color: #91918c; }
+
+        .s-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 2000;
+            align-items: center; justify-content: center; padding: 20px;
+        }
+        .s-overlay.show { display: flex; }
+        .s-dialog {
+            width: 560px; max-width: 94vw; max-height: 88vh; overflow-y: auto;
+            background: #fff; border-radius: 22px; padding: 24px;
+        }
+        .s-dialog h3 { font-size: 18px; margin-bottom: 6px; }
+        .s-sub { font-size: 13px; color: #91918c; line-height: 1.7; margin-bottom: 18px; }
+        .s-field { margin-bottom: 14px; }
+        .s-field label { display: block; font-size: 13px; font-weight: 600; color: #62625b; margin-bottom: 6px; }
+        .s-input {
+            width: 100%; padding: 11px 12px; border: 1px solid #e5e5e0; border-radius: 12px; font-size: 14px;
+            background: #fff; outline: none;
+        }
+        .s-input:focus { border-color: #e60023; }
+        textarea.s-input { min-height: 92px; resize: vertical; line-height: 1.7; }
+        .s-field-row { display: flex; gap: 12px; }
+        .s-field-row .s-field { flex: 1; }
+        .s-range { accent-color: #e60023; }
+        .s-dialog-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+        .empty-state { padding: 60px 20px; text-align: center; color: #91918c; }
+        @media (max-width: 900px) {
+            .main-content { margin-left: 0; }
+            .page-content { padding: 16px; }
+            .page-header { flex-direction: column; }
+            .toolbar { width: 100%; }
+            .toolbar .btn { flex: 1; justify-content: center; }
+            .voice-list, .s-field-row { grid-template-columns: 1fr; }
+            .s-field-row { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+    <sidebar class="app_element"></sidebar>
+
+    <main class="main-content">
+        <header class="app_element" data-init-data="header"></header>
+        <div class="page-content">
+            <div class="page-header">
+                <div>
+                    <h1 class="page-title">音色管理</h1>
+                    <p class="page-desc">把 AI 设计音色或参考音频克隆音色整理成可复用的角色声音；试听时可调整情绪、强度和语速，保存后的音色会进入剧本角色配音列表。</p>
+                </div>
+                <div class="toolbar">
+                    <button class="btn btn-ghost" id="btn-show-design">
+                        <i class="ri-magic-line"></i> 设计音色
+                    </button>
+                    <button class="btn btn-primary" id="btn-show-clone">
+                        <i class="ri-user-add-line"></i> 克隆音色
+                    </button>
+                </div>
+            </div>
+
+            <details class="model-card" id="model-status">
+                <summary>本机 Qwen3-TTS 模型状态</summary>
+                <div class="status-list" id="status-list">正在加载模型状态...</div>
+            </details>
+
+            <section class="panel">
+                <div class="panel-header">
+                    <h2 class="panel-title"><i class="ri-list-unordered"></i> 音色列表</h2>
+                    <span class="panel-sub" id="voice-count">正在统计...</span>
+                </div>
+                <div class="voice-list" id="voice-list">正在加载音色...</div>
+            </section>
+        </div>
+    </main>
+
+    <div class="s-overlay" id="design-modal">
+        <div class="s-dialog">
+            <h3>设计音色</h3>
+            <p class="s-sub">用一段人设描述生成新的声音，适合旁白、纪录片、知识讲解、主播人设等场景。</p>
+            <form id="design-form">
+                <div class="s-field">
+                    <label>音色名称 *</label>
+                    <input class="s-input" name="name" placeholder="例如：沉稳纪录片男声" required>
+                </div>
+                <div class="s-field">
+                    <label>音色描述 / 人设提示词 *</label>
+                    <textarea class="s-input" name="instruct" placeholder="例如：30 岁左右男声，声音低沉、克制、有叙述感，适合历史纪录片和知识讲解，咬字清晰，情绪内敛。" required></textarea>
+                </div>
+                <div class="s-field-row">
+                    <div class="s-field">
+                        <label>性别倾向</label>
+                        <select class="s-input" name="gender">
+                            <option value="neutral">中性</option>
+                            <option value="male">男声</option>
+                            <option value="female">女声</option>
+                        </select>
+                    </div>
+                    <div class="s-field">
+                        <label>默认情绪</label>
+                        <select class="s-input" name="emotion">
+                            <option value="neutral">平和</option>
+                            <option value="warm">温暖</option>
+                            <option value="friendly">亲切</option>
+                            <option value="professional">专业</option>
+                            <option value="calm">沉稳</option>
+                            <option value="excited">热情</option>
+                            <option value="emotional">感性</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="s-field-row">
+                    <div class="s-field">
+                        <label>情绪强度：<span id="design-strength-value">0.50</span></label>
+                        <input class="s-range" type="range" name="strength" min="0" max="1" step="0.05" value="0.5">
+                    </div>
+                    <div class="s-field">
+                        <label>语速：<span id="design-speed-value">1.00</span></label>
+                        <input class="s-range" type="range" name="speed" min="0.7" max="1.4" step="0.05" value="1">
+                    </div>
+                </div>
+                <div class="s-dialog-actions">
+                    <button type="button" class="btn btn-ghost" data-close="design-modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="ri-add-line"></i> 创建音色</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div class="s-overlay" id="clone-modal">
+        <div class="s-dialog">
+            <h3>克隆音色</h3>
+            <p class="s-sub">上传一段干净、单人、10 秒以上的参考音频，保存为可复用的角色声音。</p>
+            <form id="clone-form">
+                <div class="s-field">
+                    <label>音色名称 *</label>
+                    <input class="s-input" name="name" placeholder="例如：主播原声复刻" required>
+                </div>
+                <div class="s-field">
+                    <label>参考音频 *（WAV / MP3 / M4A）</label>
+                    <input class="s-input" type="file" name="reference_audio" accept="audio/*" required>
+                </div>
+                <div class="s-field">
+                    <label>参考音频文字（可选）</label>
+                    <textarea class="s-input" name="ref_text" placeholder="填写参考音频里说过的话；没有也可以留空。"></textarea>
+                </div>
+                <div class="s-field-row">
+                    <div class="s-field">
+                        <label>性别倾向</label>
+                        <select class="s-input" name="gender">
+                            <option value="neutral">中性</option>
+                            <option value="male">男声</option>
+                            <option value="female">女声</option>
+                        </select>
+                    </div>
+                    <div class="s-field">
+                        <label>默认情绪</label>
+                        <select class="s-input" name="emotion">
+                            <option value="neutral">平和</option>
+                            <option value="warm">温暖</option>
+                            <option value="friendly">亲切</option>
+                            <option value="professional">专业</option>
+                            <option value="calm">沉稳</option>
+                            <option value="excited">热情</option>
+                            <option value="emotional">感性</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="s-field-row">
+                    <div class="s-field">
+                        <label>情绪强度：<span id="clone-strength-value">0.50</span></label>
+                        <input class="s-range" type="range" name="strength" min="0" max="1" step="0.05" value="0.5">
+                    </div>
+                    <div class="s-field">
+                        <label>语速：<span id="clone-speed-value">1.00</span></label>
+                        <input class="s-range" type="range" name="speed" min="0.7" max="1.4" step="0.05" value="1">
+                    </div>
+                </div>
+                <div class="s-dialog-actions">
+                    <button type="button" class="btn btn-ghost" data-close="clone-modal">取消</button>
+                    <button type="submit" class="btn btn-primary"><i class="ri-user-add-line"></i> 创建克隆音色</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="/static/js/comp/jquery-3.7.1.min.js"></script>
+    <script src="/static/js/comp/art-template-web-4.13.2.js"></script>
+    <script src="/static/js/comp/jquery.appmanager.js"></script>
+    <script src="/static/js/comp/common.js"></script>
+    <script src="/static/js/pages/voices.js"></script>
+</body>
+</html>

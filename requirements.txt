@@ -8,3 +8,4 @@ alibabacloud_oss_v2
 requests
 websocket-client
 Pillow
+edge-tts

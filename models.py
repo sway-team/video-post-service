@@ -544,22 +544,43 @@ class VoiceProfile(db.Model):
     languages = db.Column(db.Text)  # JSON: ['zh-CN', 'en-US']
     
     # 参数配置模板
-    default_config = db.Column(db.Text)  # JSON: {speed: 1.0, pitch: 0, emotion: 'neutral'}
-    
+    default_config = db.Column(db.Text)  # JSON: {speed: 1.0, pitch: 0, emotion: 'neutral', strength: 0.5}
+
+    # TTS 供应商与 Qwen3-TTS 音色来源
+    provider = db.Column(db.String(32), nullable=False, default='edge')  # edge/qwen/openai
+    tts_mode = db.Column(db.String(20), nullable=False, default='')       # design/clone/custom
+    model_name = db.Column(db.String(120), nullable=False, default='')
+    ref_audio_path = db.Column(db.String(500), nullable=False, default='')
+    ref_text = db.Column(db.Text, nullable=False, default='')
+    instruct = db.Column(db.Text, nullable=False, default='')
+    emotion = db.Column(db.String(32), nullable=False, default='neutral')
+    strength = db.Column(db.Float, nullable=False, default=0.5)
+    sample_media_id = db.Column(db.Integer, nullable=True)
+
     is_active = db.Column(db.Boolean, default=True)
     is_system = db.Column(db.Boolean, default=False)  # 系统预设音色
-    
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    
+
     def to_dict(self):
         import json
         data = to_dict_from_db(self)
+        config = json.loads(self.default_config) if self.default_config else {}
         data.update({
             'gender_name': self.get_gender_name(),
             'category_name': self.get_category_name(),
             'style_name': self.get_style_name(),
             'languages': json.loads(self.languages) if self.languages else ['zh-CN'],
-            'default_config': json.loads(self.default_config) if self.default_config else {}
+            'default_config': config,
+            'provider': self.provider or 'edge',
+            'tts_mode': self.tts_mode or '',
+            'model_name': self.model_name or '',
+            'ref_audio_path': self.ref_audio_path or '',
+            'ref_text': self.ref_text or '',
+            'instruct': self.instruct or '',
+            'emotion': self.emotion or config.get('emotion', 'neutral'),
+            'strength': float(self.strength if self.strength is not None else config.get('strength', 0.5)),
+            'sample_media_id': self.sample_media_id,
         })
         return data
     
