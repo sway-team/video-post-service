@@ -726,12 +726,23 @@ class DistributeTask(db.Model):
     description = db.Column(db.Text)
     cover_url = db.Column(db.String(500))  # 封面URL
     tags = db.Column(db.Text)  # JSON格式
-    
+
+    # 一个 video 可按平台拆成多条任务；batch_id 用于归组同一次创建
+    platform = db.Column(db.String(50), index=True)  # douyin/xiaohongshu/...
+    batch_id = db.Column(db.String(36), index=True)
+    platform_account_id = db.Column(db.Integer, db.ForeignKey('platform_accounts.id'), nullable=True)
+    platform_item_id = db.Column(db.String(100))
+    platform_url = db.Column(db.String(500))
+    error_message = db.Column(db.Text)
+    attempt_count = db.Column(db.Integer, default=0)
+    payload = db.Column(db.Text)  # JSON：平台专属参数、发布页、文件快照等
+    source_generation_task_id = db.Column(db.Integer, db.ForeignKey('generation_tasks.id'), nullable=True)
+
     # 任务状态
-    status = db.Column(db.String(20), default='pending')  # pending/processing/success/failed
+    status = db.Column(db.String(20), default='pending')  # pending/processing/submitted/success/failed/cancelled
     scheduled_at = db.Column(db.DateTime)  # 定时发布时间
     published_at = db.Column(db.DateTime)  # 实际发布时间
-    
+
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
     
@@ -749,6 +760,8 @@ class DistributeTask(db.Model):
             'media': media_data,  # 完整的素材信息
             'media_title': self.media.title if self.media else None,
             'tags': load_json_list(self.tags),
+            'payload': load_json_dict(self.payload),
+            'platform_name': self.get_platform_name(),
             'status_text': self.get_status_text()
         })
         return data
@@ -758,10 +771,22 @@ class DistributeTask(db.Model):
         texts = {
             'pending': '待分发',
             'processing': '分发中',
+            'submitted': '已提交/审核中',
             'success': '已发布',
-            'failed': '发布失败'
+            'failed': '发布失败',
+            'cancelled': '已取消',
         }
         return texts.get(self.status, self.status)
+
+    def get_platform_name(self):
+        names = {
+            'weixin': '视频号',
+            'douyin': '抖音',
+            'xiaohongshu': '小红书',
+            'bilibili': 'bilibili',
+            'weibo': '新浪微博',
+        }
+        return names.get(self.platform or '', self.platform or '未选择平台')
 
 
 class TaskLog(db.Model):

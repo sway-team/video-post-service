@@ -21,6 +21,7 @@ import logging
 
 from models import db, DistributeTask, PlatformVideo, PlatformAccount, TaskLog
 from routes.auth import require_login, get_current_user
+from services.distribution import DistributionError, apply_report, claim_task
 
 logger = logging.getLogger(__name__)
 
@@ -71,51 +72,38 @@ def report_task_result():
         if task_id_int:
             task = DistributeTask.query.filter_by(id=task_id_int, user_id=user.id).first()
             if task:
-                task.status = status
-                task.item_id = item_id
-                task.platform_url = platform_url
-                task.error_message = data.get('error_message')
-                
-                # 如果没有传递 platform，从任务中获取
-                if not platform:
-                    platform = task.platform
-                
-                if status == 'success':
-                    try:
-                        task.published_at = datetime.fromisoformat(data['published_at']) if data.get('published_at') else datetime.utcnow()
-                    except (ValueError, TypeError):
-                        task.published_at = datetime.utcnow()
-                
-                # 记录日志
-                log = TaskLog(
-                    task_id=task.id,
-                    action='success' if status == 'success' else 'failed',
-                    message='发布成功' if status == 'success' else f'发布失败: {data.get("error_message", "未知错误")}'
-                )
-                db.session.add(log)
-                db.session.commit()
-                
+                try:
+                    apply_report(task, data)
+                except DistributionError as exc:
+                    return json_ret(exc.code, exc.message, exc.extra)
                 return json_ret(0, '任务状态已更新', {'task': task.to_dict()})
     
-    # 没有 task_id 或任务不存在，创建新的记录
+    # 没有 task_id 或任务不存在：失败结果只记录日志，成功结果需要平台作品 ID 才能落库
     if not platform:
         return json_ret(3, '缺少必要参数 platform')
-    
-    platform_video = PlatformVideo(
-        user_id=user.id,
-        platform=platform,
-        item_id=item_id or '',
-        title=data.get('video_title', ''),
-        video_url=platform_url or '',
-        video_type='video',
-        play_count=0,
-        like_count=0,
-        comment_count=0,
-        share_count=0
-    )
-    db.session.add(platform_video)
+    if not item_id:
+        return json_ret(0, '已接收任务结果，但缺少 item_id，未创建平台作品记录')
+
+    platform_video = PlatformVideo.query.filter_by(
+        user_id=user.id, platform=platform, item_id=str(item_id)
+    ).first()
+    if not platform_video:
+        platform_video = PlatformVideo(
+            user_id=user.id,
+            platform=platform,
+            item_id=str(item_id),
+            video_type='video',
+            play_count=0,
+            like_count=0,
+            comment_count=0,
+            share_count=0,
+        )
+        db.session.add(platform_video)
+
+    platform_video.title = data.get('video_title', platform_video.title)
+    platform_video.video_url = platform_url or platform_video.video_url
     db.session.commit()
-    
+
     return json_ret(0, '数据已记录', {'item_id': platform_video.id})
 
 @plugin_bp.route('/video/sync', methods=['POST'])
@@ -321,10 +309,9 @@ def claim_task(task_id):
     if not task:
         return json_ret(1, '任务不存在')
     
-    if task.status != 'pending':
-        return json_ret(1, '任务状态不正确')
-    
-    task.status = 'processing'
-    db.session.commit()
-    
+    try:
+        claim_task(task)
+    except DistributionError as exc:
+        return json_ret(exc.code, exc.message, exc.extra)
+
     return json_ret(0, '任务已认领', {'task': task.to_dict()})

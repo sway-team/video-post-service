@@ -141,7 +141,90 @@
 → 数据由插件从平台页面采集并回传
 ```
 
+## 视频分发流程（video -> 多平台任务）
+
+一个视频素材可以按平台拆成多条 `distribute_tasks` 记录，`batch_id` 用于归组同一次创建：
+
+1. 在「分发管理」选择视频素材，勾选抖音、小红书等平台。
+2. 后端调用 `POST /api/tasks/preview-copy` 生成平台保守版标题、正文和话题。
+3. 确认后调用 `POST /api/tasks`，一次创建多条待执行任务。
+4. 点击任务上的「自动发布」会启动本地 Playwright Worker：打开有头 Chrome、上传视频、填充标题正文和话题、尝试设置封面并提交。
+5. 首次使用时在弹出的浏览器里完成扫码/验证码；登录态按平台保存在 `instance/browser-profiles/<platform>/`，后续复用。
+6. Worker 提交后回传 `submitted`（平台审核中/等待作品链接）；若拿到作品 ID 或链接则记录到任务。人工发布仍可点「手动发布」打开创作者后台。
+
+> 说明：本地 RPA 是浏览器自动化，不是抖音/小红书官方发布 API。平台页面改版、风控、验证码或审核策略变化都可能导致中断；遇到登录/验证码时 Worker 会等待人工处理，不会绕过平台安全校验。只有存在可读取的 MP4/MOV 成片时才能创建发布任务；网页 Canvas 动画工程需要先导出为视频文件。
+
+## 本地浏览器发布器
+
+发布器由 `publisher/` 包实现，可独立运行，也可由 Flask API 或 MCP Server 拉起：
+
+```bash
+# 扫描待执行任务并自动发布
+VIDEO_POST_API_BASE=http://127.0.0.1:5078 \
+VIDEO_POST_USER_ID=2 \
+/opt/anaconda3/bin/python -m publisher.worker --limit 1
+
+# 只填充、不点击最终发布
+/opt/anaconda3/bin/python -m publisher.worker --task-ids 1,2 --dry-run
+
+# 只执行抖音
+/opt/anaconda3/bin/python -m publisher.worker --platform douyin --limit 1
+```
+
+常用环境变量：
+
+| 变量 | 说明 | 默认值 |
+|------|------|--------|
+| `VIDEO_POST_API_BASE` | Flask API 地址 | `http://127.0.0.1:5000` |
+| `VIDEO_POST_USER_ID` | 本地单机自动签发 JWT 的用户 ID | 空 |
+| `VIDEO_POST_API_TOKEN` | 已有的 Bearer Token；优先于 `USER_ID` | 空 |
+| `VIDEO_POST_LOGIN_WAIT` | 等待扫码/验证码秒数 | `300` |
+| `VIDEO_POST_UPLOAD_WAIT` | 等待上传/转码秒数 | `240` |
+| `VIDEO_POST_AUTO_SUBMIT` | 是否自动点击发布 | `true` |
+| `VIDEO_POST_BROWSER_CHANNEL` | `chrome` 或 `chromium` | `chrome` |
+| `VIDEO_POST_HEADLESS` | 是否无头运行；首次登录建议 `false` | `false` |
+
+运行日志和失败截图分别写入 `instance/publisher-logs/`、`instance/publisher-screenshots/`，运行元数据写入 `instance/publisher-runs/`。
+
+## MCP Server
+
+项目内置零第三方 SDK 依赖的 stdio MCP Server：`mcp_server.py`。它把视频查询、文案预览、批次创建、任务查询、重试和本地发布器启动/状态查询暴露为 MCP 工具。
+
+示例配置见 `mcp-config.example.json`：
+
+```json
+{
+  "mcpServers": {
+    "video-post-service": {
+      "command": "/opt/anaconda3/bin/python",
+      "args": ["/Users/chenjian11/Sites/video-post-service/mcp_server.py"],
+      "env": {
+        "VIDEO_POST_API_BASE": "http://127.0.0.1:5078",
+        "VIDEO_POST_USER_ID": "2",
+        "VIDEO_POST_AUTO_SUBMIT": "true"
+      }
+    }
+  }
+}
+```
+
+对话中可直接要求：“列出素材库里的视频”“给视频 8 生成抖音和小红书文案”“创建分发任务”“启动自动发布并查看日志”。
+
 ## API 接口说明
+
+### 分发任务接口 `/api/tasks`
+
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/platforms` | GET | 获取支持的平台和发布页 |
+| `/preview-copy` | POST | 按视频和平台预览文案，不创建任务 |
+| `/tasks` | GET/POST | 列表/创建多平台分发任务 |
+| `/tasks/<id>` | GET/PUT/DELETE | 查看、修改、取消任务 |
+| `/tasks/<id>/claim` | POST | 浏览器或插件认领任务 |
+| `/tasks/<id>/publish-kit` | GET | 获取发布页、文件地址和文案 |
+| `/tasks/<id>/report` | POST | 回传单条任务结果 |
+| `/tasks/<id>/retry` | POST | 重试失败或已取消任务 |
+| `/stats` | GET | 按状态和平台统计 |
 
 ### 插件接口 `/api/plugin`（新增）
 | 接口 | 方法 | 说明 |
@@ -150,6 +233,14 @@
 | `/video/sync` | POST | 同步平台视频数据 |
 | `/account/sync` | POST | 上报账号登录状态 |
 | `/tasks/sync` | GET | 获取待执行任务列表 |
+
+### 本地发布器接口 `/api/publisher`
+| 接口 | 方法 | 说明 |
+|------|------|------|
+| `/start` | POST | 启动本地浏览器 Worker，可传 `task_ids/platform/limit/auto_submit/dry_run` |
+| `/runs` | GET | 获取最近的 Worker 运行记录 |
+| `/runs/<run_id>` | GET | 获取单次运行状态、结果和日志尾部 |
+| `/runs/<run_id>/stop` | POST | 停止指定 Worker 进程组 |
 
 ### 请求示例
 

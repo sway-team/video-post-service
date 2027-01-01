@@ -240,9 +240,10 @@ function renderTaskList() {
   }
   
   container.innerHTML = state.tasks.map(task => {
-    const isSelected = state.selectedTasks.has(task.id);
+    const isSelected = state.selectedTasks.has(String(task.id));
     const media = task.media || {};
-    
+    const platformInfo = PLATFORMS[task.platform] || { name: task.platform_name || '未分平台', icon: '📦' };
+
     // 格式化文件大小
     const formatFileSize = (bytes) => {
       if (bytes === 0) return '0 B';
@@ -271,7 +272,10 @@ function renderTaskList() {
           
           <div class="task-info">
             <div class="task-header">
-              <div class="title">${escapeHtml(task.title || '无标题')}</div>
+              <div class="title">
+                <span class="platform-badge ${escapeHtml(task.platform || '')}">${platformInfo.icon} ${escapeHtml(platformInfo.name)}</span>
+                ${escapeHtml(task.title || '无标题')}
+              </div>
               <div class="status-badge ${task.status}">${escapeHtml(task.status_text || task.status)}</div>
             </div>
             <hr />
@@ -387,84 +391,101 @@ function updateDistributeBar() {
 // ==================== 分发 ====================
 
 async function startDistribute() {
-  if (state.selectedPlatforms.size === 0 || state.selectedTasks.size === 0) {
-    alert('请选择平台和任务');
+  const tasks = state.tasks.filter(t => state.selectedTasks.has(String(t.id)));
+  if (tasks.length === 0) {
+    alert('请选择要分发的视频任务');
+    return;
+  }
+
+  const selectedPlatforms = Array.from(state.selectedPlatforms);
+  const targets = [];
+
+  for (const task of tasks) {
+    const taskPlatforms = task.platform ? [task.platform] : selectedPlatforms;
+    if (!taskPlatforms.length) {
+      alert(`任务「${task.title || task.id}」没有平台，请先选择平台`);
+      return;
+    }
+
+    for (const platform of taskPlatforms) {
+      const platformInfo = PLATFORMS[platform];
+      if (!platformInfo) continue;
+
+      let publishUrl = task.payload?.publish_url || platformInfo.publishUrl;
+      if (task.platform === platform) {
+        try {
+          const claimResult = await API.post(`/tasks/${task.id}/claim`, {});
+          if (claimResult.code !== 0) {
+            throw new Error(claimResult.msg || '认领任务失败');
+          }
+          publishUrl = claimResult.data?.publish_kit?.publish_url || publishUrl;
+        } catch (error) {
+          console.error('[Sidepanel] claim task failed:', error);
+          alert(`任务「${task.title || task.id}」认领失败：${error.message}`);
+          return;
+        }
+      }
+
+      targets.push({ task, platform, publishUrl });
+    }
+  }
+
+  if (!targets.length) {
+    alert('请选择有效的发布平台');
     return;
   }
 
   const progress = document.getElementById('distributeProgress');
   const progressText = progress?.querySelector('.text');
   if (progress) progress.classList.remove('hidden');
-  
+
   try {
-    const tasks = state.tasks.filter(t => state.selectedTasks.has(String(t.id)));
-    const platforms = Array.from(state.selectedPlatforms);
     const allTabIds = [];
-    
-    await Storage.set('currentTask', tasks[0]);
-    
-    for (const platform of platforms) {
-      const platformInfo = PLATFORMS[platform];
-      if (!platformInfo) continue;
-      
-      if (progressText) progressText.textContent = `正在打开 ${platformInfo.name} 发布页面...`;
-      
+
+    for (const target of targets) {
+      const platformInfo = PLATFORMS[target.platform];
+      if (progressText) {
+        progressText.textContent = `正在打开 ${platformInfo.name} 发布页面...`;
+      }
+
       const tab = await chrome.tabs.create({
-        url: platformInfo.publishUrl,
+        url: target.publishUrl,
         active: allTabIds.length === 0
       });
-
       allTabIds.push(tab.id);
-      // for (const task of tasks) {
-      //   const tab = await chrome.tabs.create({
-      //     url: platformInfo.publishUrl,
-      //     active: allTabIds.length === 0
-      //   });
-      //   allTabIds.push(tab.id);
-        
-      //   if (allTabIds.length === 1) {
-      //     const taskData = { ...task, platform };
-          
-      //     chrome.runtime.sendMessage({
-      //       type: 'START_DISTRIBUTE',
-      //       taskId: task.id,
-      //       platform,
-      //       tabId: tab.id,
-      //       taskData
-      //     });
-      //   }
-      // }
+
+      await Storage.set('currentTask', { ...target.task, platform: target.platform });
+      chrome.runtime.sendMessage({
+        type: 'START_DISTRIBUTE',
+        taskId: target.task.id,
+        platform: target.platform,
+        tabId: tab.id,
+        taskData: { ...target.task, platform: target.platform }
+      }).catch(() => {});
     }
-    
-    // 创建标签页组
+
     if (chrome.tabGroups) {
       try {
         const groupId = await chrome.tabs.group({ tabIds: allTabIds });
-        const platformNames = platforms.map(p => PLATFORMS[p]?.name).join('、');
+        const platformNames = [...new Set(targets.map(t => PLATFORMS[t.platform]?.name).filter(Boolean))].join('、');
         await chrome.tabGroups.update(groupId, {
-          title: `${PLATFORMS[platforms[0]]?.icon || '📦'} ${platformNames}分发`,
+          title: `📦 ${platformNames}分发`,
           color: 'blue'
         });
       } catch (e) {
         console.log('[Sidepanel] Tab grouping not supported');
       }
     }
-    
+
     if (progress) progress.classList.add('hidden');
-    
-    // 清除选择
+
     state.selectedTasks.clear();
     state.selectedPlatforms.clear();
     document.querySelectorAll('.platform-btn').forEach(btn => btn.classList.remove('active'));
     renderTaskList();
     updateDistributeBar();
-    
-    showNotification(`已打开 ${allTabIds.length} 个分发页面`);
-    // chrome.runtime.sendMessage({
-    //   type: 'START_DISTRIBUTE',
-    //   taskData: tasks[0]
-    // });
-    
+
+    showNotification(`已打开 ${allTabIds.length} 个平台发布页，请核对后手动发布`);
   } catch (error) {
     console.error('[Sidepanel] Distribute error:', error);
     if (progress) progress.classList.add('hidden');

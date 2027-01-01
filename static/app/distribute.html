@@ -32,6 +32,26 @@
             .main-content { margin-left: 0; }
             .page-content { padding: 16px; }
         }
+        .form-hint { margin-top: 8px; font-size: 12px; line-height: 1.5; color: #8a8780; }
+        .platform-check-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+        .platform-check-item { display: inline-flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #e5e5e0; border-radius: 14px; font-size: 14px; cursor: pointer; background: #fff; }
+        .platform-check-item:has(input:checked) { border-color: #e60023; background: #fff7f8; font-weight: 600; }
+        .platform-dot { width: 10px; height: 10px; border-radius: 50%; background: #999; }
+        .platform-dot.douyin { background: #000; }
+        .platform-dot.xiaohongshu { background: #ff2442; }
+        .platform-dot.bilibili { background: #00a1d6; }
+        .platform-dot.weibo { background: #ff8200; }
+        .platform-dot.weixin { background: #07c160; }
+        .checkbox-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #55514b; cursor: pointer; }
+        .copy-preview { display: flex; flex-direction: column; gap: 10px; margin: 4px 0 16px; }
+        .copy-preview-card { border: 1px solid #ece9e3; border-radius: 14px; padding: 12px 14px; background: #fbfaf7; }
+        .copy-preview-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; font-weight: 700; font-size: 13px; }
+        .copy-preview-title { font-size: 13px; color: #211922; margin-bottom: 6px; font-weight: 600; }
+        .copy-preview-body { font-size: 12px; line-height: 1.6; color: #62625b; white-space: pre-wrap; word-break: break-word; }
+        .copy-preview-tags { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 6px; }
+        .copy-preview-tag { font-size: 11px; color: #9e0a0a; background: #fff0f1; border-radius: 999px; padding: 2px 8px; }
+        .copy-preview-empty { font-size: 12px; color: #91918c; padding: 10px 0; }
+        @media (max-width: 560px) { .platform-check-grid { grid-template-columns: repeat(2, 1fr); } }
     </style>
 </head>
 <body>
@@ -72,33 +92,69 @@
                 <form id="task-form">
                     <!-- 视频选择 -->
                     <div class="modal-form-group">
-                        <label class="modal-form-label">选择素材</label>
+                        <label class="modal-form-label">选择视频素材</label>
                         <select id="task-media" class="modal-form-select" required>
-                            <option value="">请选择素材</option>
+                            <option value="">请选择视频</option>
                         </select>
+                        <div class="form-hint" id="task-media-hint">仅显示视频类型素材；没有成片时需先导出 MP4。</div>
+                    </div>
+
+                    <div class="modal-form-group">
+                        <label class="modal-form-label">发布平台</label>
+                        <div class="platform-check-grid">
+                            <label class="platform-check-item">
+                                <input type="checkbox" name="task-platform" value="douyin" checked>
+                                <span class="platform-dot douyin"></span>抖音
+                            </label>
+                            <label class="platform-check-item">
+                                <input type="checkbox" name="task-platform" value="xiaohongshu" checked>
+                                <span class="platform-dot xiaohongshu"></span>小红书
+                            </label>
+                            <label class="platform-check-item">
+                                <input type="checkbox" name="task-platform" value="bilibili">
+                                <span class="platform-dot bilibili"></span>B站
+                            </label>
+                            <label class="platform-check-item">
+                                <input type="checkbox" name="task-platform" value="weibo">
+                                <span class="platform-dot weibo"></span>微博
+                            </label>
+                            <label class="platform-check-item">
+                                <input type="checkbox" name="task-platform" value="weixin">
+                                <span class="platform-dot weixin"></span>视频号
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="modal-form-group">
+                        <label class="checkbox-line">
+                            <input type="checkbox" id="task-auto-copy" checked>
+                            <span>按平台自动适配标题、正文和话题标签</span>
+                        </label>
                     </div>
 
                     <!-- 标题 -->
                     <div class="modal-form-group">
-                        <label class="modal-form-label">标题</label>
-                        <input type="text" id="task-title" class="modal-form-input" placeholder="输入分发标题" required>
+                        <label class="modal-form-label">统一基础标题（可选）</label>
+                        <input type="text" id="task-title" class="modal-form-input" placeholder="留空则使用视频素材标题">
                     </div>
 
                     <!-- 描述 -->
                     <div class="modal-form-group">
-                        <label class="modal-form-label">描述</label>
-                        <textarea id="task-description" class="modal-form-textarea" placeholder="输入分发描述"></textarea>
+                        <label class="modal-form-label">统一基础描述（可选）</label>
+                        <textarea id="task-description" class="modal-form-textarea" placeholder="留空则使用视频素材描述；平台文案会在此基础上整理"></textarea>
                     </div>
 
                     <!-- 标签 -->
                     <div class="modal-form-group">
-                        <label class="modal-form-label">标签（用逗号分隔）</label>
-                        <input type="text" id="task-tags" class="modal-form-input" placeholder="例如：搞笑,生活,日常">
+                        <label class="modal-form-label">统一标签（用逗号分隔，可选）</label>
+                        <input type="text" id="task-tags" class="modal-form-input" placeholder="例如：AI视频,日常,干货">
                     </div>
+
+                    <div class="copy-preview" id="copy-preview" aria-live="polite"></div>
 
                     <button type="submit" class="modal-btn modal-btn-primary" style="width: 100%;">
                         <i class="ri-send-plane-line"></i>
-                        <span>创建任务</span>
+                        <span>生成平台分发任务</span>
                     </button>
                 </form>
             </div>

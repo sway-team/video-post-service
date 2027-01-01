@@ -253,13 +253,13 @@
       account && UI.showAccount(account)
     }
 
+    // 安全策略：打开平台页后不自动点击发布。
+    // 由用户在插件面板确认文案、视频和封面后，再手动触发填写/发布流程。
     var currentTask = await Storage.get('currentTask');
-    if(currentTask){
-      console.log('[视频分发助手] currentTask:', currentTask);
-      currentPlatform.autoPublish(currentTask);
+    if (currentTask) {
+      console.log('[视频分发助手] 已载入待确认任务:', currentTask.id || currentTask.task_id);
     }
 
-    
     console.log('[视频分发助手] 任务面板已初始化');
   }
   

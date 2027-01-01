@@ -87,6 +87,11 @@
 .platform-tag.xiaohongshu { background-color: #ff2442; }
 .platform-tag.bilibili { background-color: #00a1d6; }
 .platform-tag.weibo { background-color: #ff8200; }
+.task-platform-line { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.task-platform-name { font-size: 12px; font-weight: 700; color: #211922; }
+.task-error { margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: #fff1f2; color: #9f1239; font-size: 12px; line-height: 1.5; }
+.task-platform-url { display: inline-flex; align-items: center; gap: 4px; margin-top: 8px; color: #2563eb; font-size: 12px; text-decoration: none; }
+.task-platform-url:hover { text-decoration: underline; }
 .task-desc {
     font-size: 13px;
     color: #62625b;
@@ -126,9 +131,11 @@
     flex-shrink: 0;
 }
 .status-badge.pending { background: rgba(230, 0, 35, 0.1); color: #e60023; }
-.status-badge.running { background: rgba(43, 72, 212, 0.1); color: #2b48d4; }
+.status-badge.running, .status-badge.processing { background: rgba(43, 72, 212, 0.1); color: #2b48d4; }
+.status-badge.submitted { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
 .status-badge.success { background: rgba(16, 60, 37, 0.1); color: #103c25; }
 .status-badge.failed { background: rgba(158, 10, 10, 0.1); color: #9e0a0a; }
+.status-badge.cancelled { background: #f1f0ec; color: #77736b; }
 .status-badge i {
     font-size: 14px;
 }
@@ -160,6 +167,29 @@
     background: rgba(158, 10, 10, 0.1);
     color: #9e0a0a;
 }
+.task-action-btn.publish {
+    width: auto;
+    padding: 0 14px;
+    border-radius: 999px;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #111827;
+    color: #fff;
+}
+.task-action-btn.publish:hover { background: #000; color: #fff; }
+.task-action-btn.auto-publish {
+    width: auto;
+    padding: 0 14px;
+    border-radius: 999px;
+    gap: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    background: #e60023;
+    color: #fff;
+}
+.task-action-btn.auto-publish:hover { background: #c7001f; color: #fff; }
+.task-action-btn.copy:hover { background: rgba(37, 99, 235, 0.1); color: #2563eb; }
 
 /* 空状态 */
 .distribute-empty {
@@ -239,7 +269,10 @@
                             {{/if}}
                         </div>
                         <div class="task-info">
-                            <div class="task-title">{{$value.title}}</div>
+                            <div class="task-platform-line">
+                                <span class="platform-tag {{$value.platform || 'unknown'}}">{{$value.platform_name}}</span>
+                                <span class="task-platform-name">{{$value.title || '未命名视频'}}</span>
+                            </div>
                             {{if $value.description}}
                             <div class="task-desc" title="{{$value.description}}">{{$value.description}}</div>
                             {{/if}}
@@ -250,11 +283,25 @@
                                 {{/each}}
                             </div>
                             {{/if}}
+                            {{if $value.error_message}}
+                            <div class="task-error"><i class="ri-error-warning-line"></i> {{$value.error_message}}</div>
+                            {{/if}}
+                            {{if $value.platform_url}}
+                            <a class="task-platform-url" href="{{$value.platform_url}}" target="_blank" rel="noopener noreferrer">
+                                <i class="ri-external-link-line"></i>查看平台作品
+                            </a>
+                            {{/if}}
                             <div class="task-meta">
                                 <span class="task-meta-item">
                                     <i class="ri-calendar-line"></i>
                                     {{$value.created_at}}
                                 </span>
+                                {{if $value.scheduled_at}}
+                                <span class="task-meta-item">
+                                    <i class="ri-time-line"></i>
+                                    计划 {{$value.scheduled_at}}
+                                </span>
+                                {{/if}}
                             </div>
                         </div>
                         <span class="status-badge {{$value.status}}">
@@ -262,7 +309,20 @@
                             {{$value.statusText}}
                         </span>
                         <div class="task-actions">
-                            <button class="task-action-btn delete" data-id="{{$value.id}}" title="删除">
+                            {{if $value.canAutoPublish}}
+                            <button class="task-action-btn auto-publish" data-action="auto-publish" data-id="{{$value.id}}" title="打开本地浏览器自动上传、填充并发布">
+                                <i class="ri-rocket-2-line"></i><span>自动发布</span>
+                            </button>
+                            {{/if}}
+                            {{if $value.status !== 'success'}}
+                            <button class="task-action-btn publish" data-action="publish" data-id="{{$value.id}}" title="打开平台发布页">
+                                <i class="ri-upload-2-line"></i><span>手动发布</span>
+                            </button>
+                            {{/if}}
+                            <button class="task-action-btn copy" data-action="copy" data-id="{{$value.id}}" title="复制发布文案">
+                                <i class="ri-file-copy-line"></i>
+                            </button>
+                            <button class="task-action-btn delete" data-action="delete" data-id="{{$value.id}}" title="删除">
                                 <i class="ri-delete-bin-line"></i>
                             </button>
                         </div>

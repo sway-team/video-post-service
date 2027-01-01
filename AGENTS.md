@@ -37,6 +37,7 @@ D:\Sites\video-post-service\
 │   ├── models.py              # 模型配置（ModelConfig CRUD + 供应商目录/测试连接/下拉选项）
 │   ├── tasks.py               # 分发任务
 │   ├── plugin.py              # 浏览器插件对接
+│   ├── publisher.py           # 本地 Playwright Worker 进程管理
 │   ├── stats.py               # 数据统计
 │   └── database.py            # 运维：表结构、SQL 查询、备份/清空/删表
 │
@@ -77,6 +78,8 @@ D:\Sites\video-post-service\
 │
 ├── uploads/                   # 上传文件
 ├── instance/                  # SQLite 库（video_distribute.db，含 .bak-* 备份）
+├── publisher/                 # 本地 Playwright 发布器：API 客户端、平台适配、Worker、进程管理
+├── mcp_server.py              # 零依赖 stdio MCP Server，暴露视频/文案/任务/发布器工具
 ├── tests/
 └── chrome-extension/          # 浏览器插件
 ```
@@ -154,6 +157,17 @@ D:\Sites\video-post-service\
 - 分发任务管理
 - 任务状态跟踪
 - 批量任务执行
+- 状态包含 `pending/processing/submitted/success/failed/cancelled`；`submitted` 表示平台已受理但仍在审核或未回传作品链接
+
+#### routes/publisher.py + publisher/
+- `/api/publisher/start` 启动本地 Playwright Worker；`/runs` 查看进程和日志
+- Worker 用 `instance/browser-profiles/<platform>/` 保存登录态，扫码/验证码由人工完成
+- 平台选择器集中在 `publisher/platforms.py`；页面改版时优先更新该文件和失败截图
+- 这是浏览器 RPA，不是官方发布 API；不得绕过验证码、风控或平台安全校验
+
+#### mcp_server.py
+- stdio JSON-RPC MCP Server，无第三方 SDK 依赖
+- 工具覆盖视频列表、文案预览、批次创建、任务查询/重试、发布器启动/状态/停止
 
 #### routes/stats.py
 - 统计数据聚合

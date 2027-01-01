@@ -78,6 +78,7 @@ from routes.text_medias import text_medias_bp, text_media_folders_bp
 from routes.tasks import tasks_bp
 from routes.stats import stats_bp
 from routes.plugin import plugin_bp
+from routes.publisher import publisher_bp
 from routes.scripts import scripts_bp
 from routes.database import database_bp
 from routes.generate import generate_bp
@@ -94,6 +95,7 @@ app.register_blueprint(text_media_folders_bp)
 app.register_blueprint(tasks_bp, url_prefix='/api/tasks')
 app.register_blueprint(stats_bp, url_prefix='/api/stats')
 app.register_blueprint(plugin_bp, url_prefix='/api/plugin')
+app.register_blueprint(publisher_bp, url_prefix='/api/publisher')
 app.register_blueprint(scripts_bp, url_prefix='/api/scripts')
 app.register_blueprint(database_bp, url_prefix='/api/database')
 app.register_blueprint(generate_bp, url_prefix='/api/generate')

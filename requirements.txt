@@ -6,6 +6,7 @@ python-dotenv
 PyJWT
 alibabacloud_oss_v2
 requests
+playwright>=1.40
 websocket-client
 Pillow
 edge-tts

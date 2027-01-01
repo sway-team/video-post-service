@@ -1,0 +1,17 @@
+{
+  "mcpServers": {
+    "video-post-service": {
+      "command": "/opt/anaconda3/bin/python",
+      "args": [
+        "/Users/chenjian11/Sites/video-post-service/mcp_server.py"
+      ],
+      "env": {
+        "VIDEO_POST_API_BASE": "http://127.0.0.1:5078",
+        "VIDEO_POST_USER_ID": "2",
+        "VIDEO_POST_AUTO_SUBMIT": "true",
+        "VIDEO_POST_LOGIN_WAIT": "300",
+        "VIDEO_POST_BROWSER_CHANNEL": "chrome"
+      }
+    }
+  }
+}
